@@ -1,0 +1,4 @@
+{ "name": "@k/api", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts", "start": "node dist/main.js", "build": "esbuild src/main.ts src/cli.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@k/core=../../packages/core/src/index.ts --alias:@k/db=../../packages/db/src/index.ts --outdir=dist", "typecheck": "tsc -p .", "test": "vitest run", "seed": "tsx --env-file-if-exists=../../.env src/cli.ts seed" },
+  "dependencies": { "@hono/node-server": "^2.1.13", "@k/core": "workspace:*", "@k/db": "workspace:*", "@prisma/adapter-pg": "7.10.1", "@prisma/client": "7.10.1", "exceljs": "^4.4.0", "hono": "^5.0.5", "pg": "^8.23.1", "playwright-core": "1.63.0", "qrcode": "^1.5.4", "zod": "^4" },
+  "devDependencies": { "@types/qrcode": "^1", "esbuild": "^0.25", "tsx": "^4", "vitest": "^5", "@types/pg": "^8" } }

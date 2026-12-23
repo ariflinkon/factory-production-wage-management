@@ -1,0 +1,10 @@
+import { api, onError } from "./lib/http.ts";
+import { config } from "./lib/config.ts";
+import "./routes/auth.ts";
+import "./routes/master.ts";
+import "./routes/workers.ts";
+import "./routes/attendance.ts";
+import "./routes/work.ts";
+import "./routes/wage.ts";
+api.onError((e, c) => onError(e, c) as any);
+export { api, config };

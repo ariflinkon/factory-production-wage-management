@@ -1,0 +1,138 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { ago, api, caller, db, factory, ok, qty, taka, uuid, type Caller } from "./kit.ts";
+afterAll(() => db.close());
+const item = (data: object, kind = "work", deviceAt = new Date().toISOString()) => ({ id: uuid(), kind, data, deviceAt });
+const send = (c: Caller, items: any[], over: object = {}) => ok(c("POST", "/api/sync", { now: new Date().toISOString(), pending: items.length, items, ...over }));
+
+describe("Offline ও sync", () => {
+  it("T08 একই বান্ডিল ও ধাপ দুই ফোনে → মজুরি একবার, অন্যটি যাচাইয়ে", async () => {
+    const f = await factory();
+    await f.rate("কাটিং", "2");
+    const a = await f.worker("ক"), b = await f.worker("খ"), lot = await f.lot(100);
+    const bundle = await f.tx((tx) => tx.bundle.create({ data: { code: "B1", lotId: lot.id, qtyM: qty(20) } as any }));
+    const [p1, p2] = [await f.as("manager", "app"), await f.as("manager", "app")];
+    const w = (workerId: string) => ({ workerId, productId: f.product, stepId: f.step("কাটিং"), date: ago(2), goodM: qty(20), bundleId: bundle.id });
+    const [r1, r2] = await Promise.all([send(p1, [item(w(a.id))]), send(p2, [item(w(b.id))])]);
+    expect([r1.results[0].status, r2.results[0].status].sort()).toEqual(["review", "sent"]);
+    expect(await ok(f.owner("GET", "/api/review"))).toHaveLength(1);
+    const run = await f.run(ago(7), ago(1));
+    expect(run.total).toBe(taka("40"));
+  });
+  it("T10 T23 আগের ধাপের বেশি: online-এ আটকায়, offline-এ যাচাইয়ে, মজুরিতে নয়", async () => {
+    const f = await factory();
+    await f.rate("কাটিং", "1"); await f.rate("সেলাই", "4");
+    const w = await f.worker("ক"), lot = await f.lot(100);
+    await ok(f.work(w.id, "কাটিং", ago(2), 100, { lotId: lot.id }));
+    const r = await f.work(w.id, "সেলাই", ago(2), 110, { lotId: lot.id });
+    expect([r.status, r.body.error.code]).toEqual([409, "OVER_PREVIOUS"]);
+    const phone = await f.as("manager", "app");
+    const s = await send(phone, [item({ workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(2), goodM: qty(110), lotId: lot.id })]);
+    expect(s.results[0].status).toBe("review");
+    expect((await ok(f.owner("GET", "/api/review")))[0].kind).toBe("OVER_PREVIOUS");
+    expect((await f.run(ago(7), ago(1))).total).toBe(taka("100"));
+  });
+  it("T22 একই এন্ট্রি ৫ বার → একটিই", async () => {
+    const f = await factory();
+    await f.rate("সেলাই", "4");
+    const w = await f.worker("ক"), phone = await f.as("manager", "app"), it1 = item({ workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(1), goodM: qty(10) });
+    const all: any[] = [];
+    for (let i = 0; i < 5; i++) all.push((await send(phone, [it1])).results[0]);
+    for (const r of all) expect(r).toEqual(all[0]);
+    expect(await f.tx((tx) => tx.workEntry.count())).toBe(1);
+  });
+  it("T24 লক হওয়া মেয়াদের কাজ দেরিতে sync → পরের মজুরিতে আসল তারিখসহ", async () => {
+    const f = await factory();
+    await f.rate("সেলাই", "4");
+    const w = await f.worker("ক"), phone = await f.as("manager", "app");
+    await ok(f.work(w.id, "সেলাই", ago(12), 10));
+    const r1 = await f.run(ago(14), ago(8)); await f.approve(r1.id);
+    await send(phone, [item({ workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(10), goodM: qty(25) })]);
+    const r2 = await f.run(ago(7), ago(1)), s = await f.slip(r2.id, w.id);
+    expect(s.lines[0]).toMatchObject({ kind: "late", ref: ago(10), amount: taka("100") });
+  });
+  it("হাজিরা দুই ফোনে আলাদা → ম্যানেজার বাছেন; ঘড়ি ভুল হলে চিহ্ন", async () => {
+    const f = await factory(), w = await f.worker("ক");
+    const [a, b] = [await f.as("manager", "app"), await f.as("manager", "app")];
+    await send(a, [item({ workerId: w.id, date: ago(1), status: "present" }, "attendance")]);
+    const r = await send(b, [item({ workerId: w.id, date: ago(1), status: "absent" }, "attendance")]);
+    expect(r.results[0].status).toBe("review");
+    const rv = await ok(f.owner("GET", "/api/review"));
+    await ok(f.owner("POST", `/api/review/${rv[0].id}`, { decision: "accept" }));
+    expect((await ok(f.owner("GET", `/api/attendance?from=${ago(1)}&to=${ago(1)}`))).rows[0]).toMatchObject({ status: "absent", conflict: false });
+    await f.rate("সেলাই", "4");
+    const old = new Date(Date.now() - 3_600_000).toISOString();
+    const c = await send(a, [item({ workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(3), goodM: qty(5) }, "work", old)], { now: old });
+    expect(c.clockSkew).toBe(true);
+    expect(c.results[0].detail.flags).toContain("clock");
+  });
+  it("T25 বাতিল ফোন ও ৫ বার ভুল PIN → প্রবেশ বন্ধ", async () => {
+    const f = await factory();
+    const staff = await ok(f.owner("POST", "/api/staff", { name: "সুপার", role: "supervisor", pin: "482915" }));
+    const qr = await ok(f.owner("POST", "/api/devices/pair", { client: "app", memberIds: [staff.id] }));
+    const post = (path: string, body: object, headers = {}) => api.request(path, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } });
+    const j = await post("/api/auth/join", { code: qr.code, client: "app", name: "ফোন ১" });
+    const { device } = (await j.json()) as any;
+    expect((await post("/api/auth/join", { code: qr.code, client: "app" })).status).toBe(401);
+    const pin = (p: string, d = device) => post("/api/auth/pin", { memberId: staff.id, pin: p }, { "x-device": d });
+    const good = (await (await pin("482915")).json()) as any, phone = caller(good.token, "app");
+    await ok(phone("GET", "/api/offline"));
+    expect((await pin("482915", "wrong-device")).status).toBe(401);
+    const codes = [];
+    for (let i = 0; i < 5; i++) codes.push((await pin("000001")).status);
+    expect(codes).toEqual([401, 401, 401, 401, 423]);
+    expect((await pin("482915")).status).toBe(423);
+    const d = (await ok(f.owner("GET", "/api/devices"))).devices[0];
+    await ok(f.owner("POST", `/api/devices/${d.id}/revoke`));
+    expect((await phone("GET", "/api/offline")).status).toBe(401);
+    const again = await pin("482915");
+    expect([again.status, ((await again.json()) as any).error.code]).toEqual([401, "DEVICE_REVOKED"]);
+  });
+});
+describe("প্যাকেজ", () => {
+  it("T31 T32 T33 ওয়েব ও অ্যাপের আলাদা অনুমতি, সার্ভারে", async () => {
+    const f = await factory();
+    await db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: "mobile" } });
+    const app = await f.as("owner", "app");
+    await ok(app("GET", "/api/workers"));
+    const web = await f.owner("GET", "/api/workers", undefined, { "user-agent": "KarkhanaApp Android" });
+    expect([web.status, web.body.error.code]).toEqual([403, "PACKAGE_NO_WEB"]);
+    await db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: "cloud" } });
+    const a = await app("GET", "/api/workers");
+    expect([a.status, a.body.error.code]).toEqual([403, "PACKAGE_NO_APP"]);
+    expect(JSON.stringify(a.body)).not.toMatch(/৳|http|দাম|কিন|বাড়ান|price|upgrade|buy/i);
+    const me = await ok(app("GET", "/api/me"));
+    expect(me.package.blocked).toBe(true);
+    expect(JSON.stringify(me)).not.toMatch(/plansUrl|geckox\.net/);
+    await db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: "both" } });
+    await ok(app("GET", "/api/workers")); await ok(f.owner("GET", "/api/workers"));
+  });
+  it("T27 মেয়াদ শেষ: দেখা চলে, লেখা API-তেও বন্ধ; আগে করা offline এন্ট্রি নেয়", async () => {
+    const f = await factory();
+    await f.rate("সেলাই", "4");
+    const w = await f.worker("ক"), phone = await f.as("manager", "app");
+    await db.platform.subscription.update({ where: { factoryId: f.id }, data: { endsAt: new Date(Date.now() - 10 * 86_400_000) } });
+    await ok(f.owner("GET", "/api/workers"));
+    const r = await f.work(w.id, "সেলাই", ago(1), 5);
+    expect([r.status, r.body.error.code]).toEqual([402, "PACKAGE_ENDED"]);
+    const data = { workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(11), goodM: qty(5) };
+    const s = await send(phone, [item(data, "work", new Date(Date.now() - 11 * 86_400_000).toISOString()), item(data)]);
+    expect(s.results.map((x: any) => x.status)).toEqual(["sent", "review"]);
+    expect(await f.tx((tx) => tx.workEntry.count())).toBe(1);
+  });
+  it("T36 দুটো থেকে ক্লাউড: ৩টি অপাঠানো এন্ট্রি আগে আসে, তারপর ফোন স্থগিত", async () => {
+    const f = await factory();
+    await f.rate("সেলাই", "4");
+    const w = await f.worker("ক"), phone = await f.as("manager", "app");
+    const { devicesAfter } = await import("../src/lib/geckox.ts");
+    await db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: "cloud" } });
+    await devicesAfter(f.id, "cloud");
+    const items = [1, 2, 3].map((d) => item({ workerId: w.id, productId: f.product, stepId: f.step("সেলাই"), date: ago(d), goodM: qty(5) }));
+    expect((await phone("GET", "/api/workers")).status).toBe(403);
+    await send(phone, items.slice(0, 2), { pending: 3 });
+    expect((await db.platform.device.findUniqueOrThrow({ where: { id: phone.deviceId! } })).status).toBe("draining");
+    await send(phone, items.slice(2), { pending: 1 });
+    expect(await f.tx((tx) => tx.workEntry.count())).toBe(3);
+    expect((await db.platform.device.findUniqueOrThrow({ where: { id: phone.deviceId! } })).status).toBe("suspended");
+    expect((await phone("POST", "/api/sync", { now: new Date().toISOString(), items: [] })).status).toBe(403);
+  });
+});

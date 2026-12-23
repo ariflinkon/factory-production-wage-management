@@ -1,0 +1,1356 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Factory {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  nameEn          String?
+  kind            String    @default("sewing")
+  mode            String    @default("simple")
+  ownerExternalId String    @unique
+  phoneEnc        String?
+  address         String?
+  logoFile        String?
+  settings        Json      @default("{}")
+  modules         Json      @default("[]")
+  setupStep       Int       @default(0)
+  parentId        String?   @db.Uuid
+  isDemo          Boolean   @default(false)
+  status          String    @default("active")
+  lastSeenAt      DateTime?
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  locale          String    @default("bn")
+  createdAt       DateTime  @default(now())
+}
+
+model OwnerAccount {
+  id         String    @id @default(uuid()) @db.Uuid
+  externalId String    @unique
+  name       String
+  email      String?
+  isAdmin    Boolean   @default(false)
+  access     Json?
+  accessAt   DateTime?
+  locale     String    @default("bn")
+  createdAt  DateTime  @default(now())
+}
+
+model Subscription {
+  id             String    @id @default(uuid()) @db.Uuid
+  factoryId      String    @unique @db.Uuid
+  source         String    @default("geckox")
+  licenseId      String?
+  package        String    @default("both")
+  trial          Boolean   @default(true)
+  workerLimit    Int?
+  termMonths     Int       @default(1)
+  priceId        String?   @db.Uuid
+  price          BigInt    @default(0)
+  startsAt       DateTime
+  endsAt         DateTime
+  nextPackage    String?
+  overLimitSince DateTime?
+  features       Json      @default("[]")
+  status         String    @default("active")
+  createdAt      DateTime  @default(now())
+}
+
+model SubscriptionEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  factoryId   String   @db.Uuid
+  kind        String
+  fromPackage String?
+  toPackage   String?
+  amount      BigInt   @default(0)
+  detail      Json     @default("{}")
+  by          String?
+  createdAt   DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model PriceRow {
+  id          String   @id @default(uuid()) @db.Uuid
+  package     String
+  workersUpTo Int
+  termMonths  Int
+  price       BigInt
+  version     Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([active])
+}
+
+model Coupon {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  percent   Int      @default(0)
+  amount    BigInt   @default(0)
+  validTo   String?
+  maxUses   Int?
+  used      Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model PlatformSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  updatedBy String?
+  createdAt DateTime @default(now())
+}
+
+model FactoryTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String   @unique
+  name      String
+  nameEn    String
+  data      Json
+  sort      Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model LawVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  from      String
+  source    String
+  data      Json
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model MinimumWage {
+  id        String   @id @default(uuid()) @db.Uuid
+  sector    String
+  grade     String
+  from      String
+  monthly   BigInt
+  source    String
+  createdAt DateTime @default(now())
+}
+
+model Announcement {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  body      String
+  from      String
+  to        String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model PlatformAudit {
+  id        String   @id @default(uuid()) @db.Uuid
+  by        String
+  action    String
+  factoryId String?  @db.Uuid
+  detail    Json     @default("{}")
+  createdAt DateTime @default(now())
+}
+
+model SupportAccess {
+  id        String    @id @default(uuid()) @db.Uuid
+  factoryId String    @db.Uuid
+  askedBy   String
+  reason    String
+  status    String    @default("asked")
+  expiresAt DateTime?
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([factoryId])
+}
+
+model Session {
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String?   @db.Uuid
+  memberId   String?   @db.Uuid
+  ownerId    String?   @db.Uuid
+  tokenHash  String    @unique
+  client     String
+  kind       String    @default("member")
+  deviceId   String?   @db.Uuid
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([factoryId])
+}
+
+model Device {
+  id           String    @id @default(uuid()) @db.Uuid
+  factoryId    String    @db.Uuid
+  name         String
+  client       String
+  secretHash   String    @unique
+  status       String    @default("active")
+  memberIds    Json      @default("[]")
+  pushToken    String?
+  lastSeenAt   DateTime?
+  lastSyncAt   DateTime?
+  pendingCount Int       @default(0)
+  appVersion   String?
+  wipedAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([factoryId])
+}
+
+model LoginTicket {
+  id        String    @id @default(uuid()) @db.Uuid
+  codeHash  String    @unique
+  kind      String
+  data      Json
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model PublicLink {
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String    @db.Uuid
+  tokenHash  String    @unique
+  kind       String
+  targetId   String    @db.Uuid
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastSeenAt DateTime?
+  views      Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([factoryId])
+}
+
+model RateLimit {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  count     Int
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+}
+
+model SiteEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String
+  path      String?
+  day       String
+  createdAt DateTime @default(now())
+}
+
+model Member {
+  id             String    @id @default(uuid()) @db.Uuid
+  factoryId      String    @db.Uuid
+  name           String
+  role           String
+  ownerId        String?   @db.Uuid
+  workerId       String?   @db.Uuid
+  teamIds        Json      @default("[]")
+  pinHash        String?
+  pinFails       Int       @default(0)
+  pinLockedUntil DateTime?
+  active         Boolean   @default(true)
+  notify         Json      @default("{}")
+  pushToken      String?
+  createdAt      DateTime  @default(now())
+
+  @@index([factoryId])
+}
+
+model Unit {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  address   String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Team {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  unitId    String?  @db.Uuid
+  split     String   @default("equal")
+  shares    Json     @default("{}")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Shift {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  start     String
+  end       String
+  breakMin  Int      @default(60)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Worker {
+  id              String    @id @default(uuid()) @db.Uuid
+  factoryId       String    @db.Uuid
+  code            String
+  name            String
+  nameEn          String?
+  unitId          String?   @db.Uuid
+  teamId          String?   @db.Uuid
+  shiftId         String?   @db.Uuid
+  designation     String?
+  grade           String?
+  skills          String?
+  kind            String    @default("permanent")
+  gender          String?
+  birthDate       String?
+  joinDate        String
+  leaveDate       String?
+  leaveKind       String?
+  status          String    @default("active")
+  wageType        String    @default("piece")
+  payCycle        String    @default("weekly")
+  nidEnc          String?
+  nidHash         String?
+  mobileEnc       String?
+  mobileHash      String?
+  payMethod       String    @default("cash")
+  payNumberEnc    String?
+  emergencyEnc    String?
+  guardianEnc     String?
+  photoFile       String?
+  fitnessCertFile String?
+  nightConsent    Boolean   @default(false)
+  consentAt       DateTime?
+  consentBy       String?
+  pfMember        Boolean   @default(false)
+  isSample        Boolean   @default(false)
+  anonymisedAt    DateTime?
+  importId        String?   @db.Uuid
+  reviewFlags     Json      @default("[]")
+  createdAt       DateTime  @default(now())
+
+  @@unique([factoryId, code])
+  @@index([factoryId, nidHash])
+  @@index([factoryId, mobileHash])
+}
+
+model WageStructure {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  workerId   String   @db.Uuid
+  from       String
+  basic      BigInt?
+  da         BigInt   @default(0)
+  houseRent  BigInt   @default(0)
+  medical    BigInt   @default(0)
+  transport  BigInt   @default(0)
+  food       BigInt   @default(0)
+  dailyRate  BigInt?
+  hourlyRate BigInt?
+  by         String?
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId, workerId, from])
+}
+
+model WorkerDocument {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  kind      String
+  file      String
+  name      String
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model Attendance {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  date      String
+  status    String
+  shiftId   String?  @db.Uuid
+  inTime    String?
+  outTime   String?
+  lateMin   Int      @default(0)
+  otMin     Int      @default(0)
+  workedMin Int      @default(0)
+  conflict  Boolean  @default(false)
+  source    String   @default("app")
+  by        String?
+  runId     String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, workerId, date])
+  @@index([factoryId, date])
+}
+
+model AttendanceEvent {
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String    @db.Uuid
+  workerId   String    @db.Uuid
+  date       String
+  data       Json
+  deviceId   String?   @db.Uuid
+  deviceAt   DateTime?
+  receivedAt DateTime  @default(now())
+  clockSkew  Boolean   @default(false)
+  by         String?
+  applied    Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+
+  @@index([factoryId, workerId, date])
+}
+
+model Holiday {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  date      String
+  name      String
+  kind      String   @default("festival")
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, date])
+}
+
+model LeaveRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  type      String
+  from      String
+  to        String
+  days      Int
+  reasonEnc String?
+  status    String   @default("asked")
+  decidedBy String?
+  paid      Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model LeaveOpening {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  type      String
+  year      Int
+  days      Int
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, workerId, type, year])
+}
+
+model Product {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  nameEn    String?
+  unit      String   @default("পিস")
+  sizes     Json     @default("[]")
+  colors    Json     @default("[]")
+  salePrice BigInt?
+  active    Boolean  @default(true)
+  isSample  Boolean  @default(false)
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Step {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  nameEn    String?
+  isSample  Boolean  @default(false)
+  sort      Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model ProductStep {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  productId String   @db.Uuid
+  stepId    String   @db.Uuid
+  seq       Int
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, productId, stepId])
+}
+
+model RateCard {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  productId    String   @db.Uuid
+  stepId       String   @db.Uuid
+  size         String?
+  grade        String?
+  from         String
+  rateE4       Int
+  slabs        Json?
+  slabBasis    String   @default("day")
+  repairRateE4 Int?
+  status       String   @default("approved")
+  proposedBy   String?
+  approvedBy   String?
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([factoryId, productId, stepId, from])
+}
+
+model Lot {
+  id             String   @id @default(uuid()) @db.Uuid
+  factoryId      String   @db.Uuid
+  code           String
+  productId      String   @db.Uuid
+  orderId        String?  @db.Uuid
+  bomVersionId   String?  @db.Uuid
+  unitId         String?  @db.Uuid
+  qtyM           BigInt
+  size           String?
+  color          String?
+  priority       Int      @default(0)
+  status         String   @default("created")
+  pauseReason    String?
+  startDate      String?
+  dueDate        String?
+  doneDate       String?
+  parentId       String?  @db.Uuid
+  contractAmount BigInt?
+  contractTeamId String?  @db.Uuid
+  statusAt       DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  @@unique([factoryId, code])
+  @@index([factoryId, status])
+}
+
+model Bundle {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  code      String
+  lotId     String   @db.Uuid
+  size      String?
+  color     String?
+  qtyM      BigInt
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, code])
+  @@index([factoryId, lotId])
+}
+
+model WorkEntry {
+  id           String    @id @default(uuid()) @db.Uuid
+  factoryId    String    @db.Uuid
+  date         String
+  workerId     String?   @db.Uuid
+  teamId       String?   @db.Uuid
+  members      Json?
+  productId    String    @db.Uuid
+  stepId       String    @db.Uuid
+  size         String?
+  lotId        String?   @db.Uuid
+  bundleId     String?   @db.Uuid
+  goodM        BigInt
+  rejectM      BigInt    @default(0)
+  repairM      BigInt    @default(0)
+  rejectReason String?
+  kind         String    @default("work")
+  correctsId   String?   @db.Uuid
+  status       String    @default("submitted")
+  rateMissing  Boolean   @default(false)
+  flags        Json      @default("[]")
+  source       String    @default("app")
+  by           String?
+  byName       String?
+  deviceId     String?   @db.Uuid
+  deviceAt     DateTime?
+  receivedAt   DateTime  @default(now())
+  approvedBy   String?
+  approvedAt   DateTime?
+  runId        String?   @db.Uuid
+  reviewReason String?
+  note         String?
+  photoFile    String?
+  minutes      Int?
+  createdAt    DateTime  @default(now())
+
+  @@index([factoryId, date])
+  @@index([factoryId, workerId, date])
+  @@index([factoryId, lotId, stepId])
+  @@index([factoryId, status])
+  @@index([factoryId, bundleId, stepId])
+  @@index([factoryId, runId])
+}
+
+model SyncResult {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  clientId  String   @db.Uuid
+  kind      String
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, clientId])
+}
+
+model IdleTime {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  date      String
+  workerId  String   @db.Uuid
+  reason    String
+  minutes   Int
+  paid      Boolean  @default(false)
+  runId     String?  @db.Uuid
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, date])
+}
+
+model Loan {
+  id            String   @id @default(uuid()) @db.Uuid
+  factoryId     String   @db.Uuid
+  workerId      String   @db.Uuid
+  kind          String   @default("advance")
+  date          String
+  amount        BigInt
+  instalment    BigInt
+  reason        String?
+  status        String   @default("asked")
+  pausedRunFrom String?
+  pausedRunTo   String?
+  askedBy       String?
+  approvedBy    String?
+  overLimit     Boolean  @default(false)
+  accountId     String?  @db.Uuid
+  clientId      String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model LedgerEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  book       String
+  subjectId  String   @db.Uuid
+  date       String
+  amount     BigInt
+  kind       String
+  refType    String?
+  refId      String?  @db.Uuid
+  correctsId String?  @db.Uuid
+  note       String?
+  by         String?
+  runId      String?  @db.Uuid
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId, book, subjectId])
+  @@index([factoryId, date])
+  @@index([factoryId, refId])
+}
+
+model Balance {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  book      String
+  subjectId String   @db.Uuid
+  amount    BigInt
+  checkedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, book, subjectId])
+}
+
+model WageRun {
+  id           String    @id @default(uuid()) @db.Uuid
+  factoryId    String    @db.Uuid
+  name         String
+  cycle        String
+  from         String
+  to           String
+  unitId       String?   @db.Uuid
+  status       String    @default("draft")
+  bonus        Json      @default("[]")
+  options      Json      @default("{}")
+  law          Json?
+  total        BigInt    @default(0)
+  madeBy       String?
+  checkedBy    String?
+  approvedBy   String?
+  approvedAt   DateTime?
+  payBy        String?
+  returnReason String?
+  kind         String    @default("regular")
+  lateLots     Json      @default("[]")
+  createdAt    DateTime  @default(now())
+
+  @@index([factoryId, from, to])
+}
+
+model WageSlip {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  runId      String   @db.Uuid
+  workerId   String   @db.Uuid
+  worker     Json
+  lines      Json
+  gross      BigInt
+  cuts       BigInt
+  prior      BigInt
+  loanCut    BigInt
+  loans      Json     @default("[]")
+  net        BigInt
+  carry      BigInt
+  paid       BigInt   @default(0)
+  attendance Json     @default("{}")
+  warnings   Json     @default("[]")
+  previous   BigInt?
+  createdAt  DateTime @default(now())
+
+  @@unique([factoryId, runId, workerId])
+  @@index([factoryId, workerId])
+}
+
+model WageCut {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  workerId   String   @db.Uuid
+  date       String
+  kind       String
+  label      String
+  amount     BigInt
+  reason     String?
+  statement  String?
+  approvedBy String?
+  status     String   @default("waiting")
+  left       BigInt
+  illegal    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model WageCutUse {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  cutId     String   @db.Uuid
+  runId     String   @db.Uuid
+  amount    BigInt
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, cutId])
+}
+
+model WagePayment {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  runId      String?  @db.Uuid
+  slipId     String?  @db.Uuid
+  workerId   String   @db.Uuid
+  date       String
+  amount     BigInt
+  charge     BigInt   @default(0)
+  method     String
+  accountId  String?  @db.Uuid
+  status     String   @default("paid")
+  trx        String?
+  batchId    String?  @db.Uuid
+  failReason String?
+  by         String?
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId, runId])
+  @@index([factoryId, workerId])
+}
+
+model Dispute {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  workerId     String   @db.Uuid
+  date         String
+  about        String
+  text         String
+  status       String   @default("open")
+  answer       String?
+  answeredBy   String?
+  correctionId String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  @@index([factoryId, status])
+}
+
+model Settlement {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  date      String
+  kind      String
+  data      Json
+  status    String   @default("draft")
+  payBy     String?
+  by        String?
+  runId     String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model ReviewItem {
+  id        String    @id @default(uuid()) @db.Uuid
+  factoryId String    @db.Uuid
+  kind      String
+  refType   String
+  refId     String?   @db.Uuid
+  data      Json
+  status    String    @default("open")
+  decision  String?
+  decidedBy String?
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([factoryId, status])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  at           DateTime @default(now())
+  by           String?
+  byName       String?
+  role         String?
+  action       String
+  entity       String
+  entityId     String?
+  before       Json?
+  after        Json?
+  selfApproved Boolean  @default(false)
+  client       String?
+  createdAt    DateTime @default(now())
+
+  @@index([factoryId, at])
+  @@index([factoryId, entity, entityId])
+}
+
+model PrivateView {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  at        DateTime @default(now())
+  by        String
+  byName    String?
+  workerId  String   @db.Uuid
+  field     String
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model ImportBatch {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  kind      String
+  file      String
+  rows      Int
+  created   Json     @default("[]")
+  errors    Json     @default("[]")
+  status    String   @default("done")
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model StoredFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  path      String   @unique
+  mime      String
+  size      Int
+  purpose   String
+  private   Boolean  @default(true)
+  subjectId String?  @db.Uuid
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, subjectId])
+}
+
+model Party {
+  id          String   @id @default(uuid()) @db.Uuid
+  factoryId   String   @db.Uuid
+  kind        String
+  name        String
+  phoneEnc    String?
+  address     String?
+  creditLimit BigInt?
+  active      Boolean  @default(true)
+  isSample    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([factoryId, kind])
+}
+
+model Order {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  code         String
+  partyId      String   @db.Uuid
+  date         String
+  dueDate      String?
+  status       String   @default("quotation")
+  advance      BigInt   @default(0)
+  discount     BigInt   @default(0)
+  sampleStatus String   @default("none")
+  samplePhoto  String?
+  note         String?
+  jobWork      Boolean  @default(false)
+  cancelReason String?
+  createdAt    DateTime @default(now())
+
+  @@unique([factoryId, code])
+  @@index([factoryId, status])
+}
+
+model OrderLine {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  orderId   String   @db.Uuid
+  productId String   @db.Uuid
+  size      String?
+  color     String?
+  qtyM      BigInt
+  price     BigInt
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, orderId])
+}
+
+model Warehouse {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  unitId    String?  @db.Uuid
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Material {
+  id          String   @id @default(uuid()) @db.Uuid
+  factoryId   String   @db.Uuid
+  name        String
+  unit        String
+  lowM        BigInt   @default(0)
+  perishable  Boolean  @default(false)
+  conversions Json     @default("[]")
+  active      Boolean  @default(true)
+  isSample    Boolean  @default(false)
+  partyId     String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model StockMove {
+  id          String   @id @default(uuid()) @db.Uuid
+  factoryId   String   @db.Uuid
+  materialId  String   @db.Uuid
+  warehouseId String   @db.Uuid
+  date        String
+  kind        String
+  qtyM        BigInt
+  value       BigInt   @default(0)
+  lotId       String?  @db.Uuid
+  partyId     String?  @db.Uuid
+  owned       Boolean  @default(true)
+  batch       String?
+  expiry      String?
+  reason      String?
+  refId       String?  @db.Uuid
+  correctsId  String?  @db.Uuid
+  by          String?
+  flags       Json     @default("[]")
+  createdAt   DateTime @default(now())
+
+  @@index([factoryId, materialId])
+  @@index([factoryId, lotId])
+}
+
+model StockRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  materialId String   @db.Uuid
+  lotId      String?  @db.Uuid
+  qtyM       BigInt
+  status     String   @default("asked")
+  by         String?
+  byName     String?
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model BomVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  productId String   @db.Uuid
+  size      String?
+  version   Int
+  lines     Json
+  wastePct  Int      @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, productId])
+}
+
+model SubJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  partyId   String   @db.Uuid
+  lotId     String   @db.Uuid
+  stepId    String   @db.Uuid
+  direction String   @default("out")
+  qtyM      BigInt
+  rateE4    Int
+  date      String
+  dueDate   String?
+  goodM     BigInt   @default(0)
+  rejectM   BigInt   @default(0)
+  lostM     BigInt   @default(0)
+  status    String   @default("sent")
+  materials Json     @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, partyId])
+}
+
+model SubReturn {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  jobId     String   @db.Uuid
+  date      String
+  goodM     BigInt
+  rejectM   BigInt   @default(0)
+  lostM     BigInt   @default(0)
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, jobId])
+}
+
+model Machine {
+  id               String   @id @default(uuid()) @db.Uuid
+  factoryId        String   @db.Uuid
+  name             String
+  code             String
+  unitId           String?  @db.Uuid
+  serviceEveryDays Int?
+  lastService      String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model MachineLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  machineId String?  @db.Uuid
+  date      String
+  kind      String
+  minutes   Int      @default(0)
+  cost      BigInt   @default(0)
+  loss      BigInt   @default(0)
+  litresM   BigInt   @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, date])
+}
+
+model IssuedItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  workerId     String   @db.Uuid
+  item         String
+  qty          Int      @default(1)
+  date         String
+  returnedDate String?
+  condition    String?
+  createdAt    DateTime @default(now())
+
+  @@index([factoryId, workerId])
+}
+
+model Assignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  lotId     String   @db.Uuid
+  stepId    String   @db.Uuid
+  workerId  String?  @db.Uuid
+  teamId    String?  @db.Uuid
+  machineId String?  @db.Uuid
+  date      String
+  targetM   BigInt
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, date])
+}
+
+model QualityNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  date       String
+  lotId      String?  @db.Uuid
+  stepId     String?  @db.Uuid
+  workerId   String?  @db.Uuid
+  reason     String
+  qtyM       BigInt
+  repairCost BigInt   @default(0)
+  photoFile  String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Account {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  name      String
+  kind      String   @default("cash")
+  number    String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Expense {
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String    @db.Uuid
+  date       String
+  category   String
+  amount     BigInt
+  accountId  String?   @db.Uuid
+  partyId    String?   @db.Uuid
+  overhead   Boolean   @default(true)
+  lotId      String?   @db.Uuid
+  note       String?
+  reversedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([factoryId, date])
+}
+
+model Delivery {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  no           Int
+  partyId      String   @db.Uuid
+  orderId      String?  @db.Uuid
+  date         String
+  lines        Json
+  status       String   @default("sent")
+  vehicle      String?
+  note         String?
+  cancelReason String?
+  createdAt    DateTime @default(now())
+
+  @@unique([factoryId, no])
+  @@index([factoryId, orderId])
+}
+
+model Invoice {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  no           Int
+  partyId      String   @db.Uuid
+  orderId      String?  @db.Uuid
+  deliveryId   String?  @db.Uuid
+  date         String
+  dueDate      String?
+  lines        Json
+  subtotal     BigInt
+  discount     BigInt   @default(0)
+  vatBp        Int      @default(0)
+  vat          BigInt   @default(0)
+  total        BigInt
+  status       String   @default("open")
+  cancelReason String?
+  createdAt    DateTime @default(now())
+
+  @@unique([factoryId, no])
+  @@index([factoryId, partyId])
+}
+
+model FinishedMove {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  productId String   @db.Uuid
+  size      String?
+  color     String?
+  lotId     String?  @db.Uuid
+  date      String
+  qtyM      BigInt
+  value     BigInt   @default(0)
+  kind      String
+  refId     String?  @db.Uuid
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId, productId])
+}
+
+model Cheque {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  direction String
+  partyId   String   @db.Uuid
+  no        String
+  bank      String
+  date      String
+  amount    BigInt
+  status    String   @default("pending")
+  accountId String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Quotation {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  no        Int
+  partyName String
+  date      String
+  data      Json
+  cost      BigInt
+  price     BigInt
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, no])
+}
+
+model PeriodClose {
+  id           String   @id @default(uuid()) @db.Uuid
+  factoryId    String   @db.Uuid
+  kind         String
+  period       String
+  closedBy     String?
+  closedAt     DateTime @default(now())
+  reopenedBy   String?
+  reopenReason String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([factoryId, period])
+}
+
+model CashCount {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  accountId String   @db.Uuid
+  date      String
+  counted   BigInt
+  expected  BigInt
+  note      String?
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  factoryId String    @db.Uuid
+  at        DateTime  @default(now())
+  memberId  String?   @db.Uuid
+  kind      String
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  pushedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([factoryId, memberId, at])
+}
+
+model MessageLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  channel   String
+  to        String
+  body      String
+  status    String
+  cost      BigInt   @default(0)
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model AiDraft {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  kind      String
+  input     Json
+  output    Json
+  status    String   @default("draft")
+  by        String?
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
+
+model Counter {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  key       String
+  value     Int
+  createdAt DateTime @default(now())
+
+  @@unique([factoryId, key])
+}
+
+model ErasedPerson {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  workerId  String   @db.Uuid
+  code      String
+  at        DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([factoryId])
+}
