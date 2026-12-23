@@ -4,7 +4,7 @@ import { bad, conflict, Fail, notFound, route, zDate, zId, zMoney, type Ctx } fr
 import { blind, hash, open, seal, sealed, token } from "../lib/crypto.ts";
 import { db } from "../lib/db.ts";
 import { config } from "../lib/config.ts";
-import { decodeUpload, removeRaw, saveFile } from "../lib/files.ts";
+import { decodeUpload, logErased, removeRaw, saveFile } from "../lib/files.ts";
 import { balance, balances, defaultAccount, nextNo, openPeriod, post } from "../lib/ledger.ts";
 import { settingsOf } from "../lib/setup.ts";
 
@@ -35,7 +35,7 @@ export function workerOut(x: Ctx, w: any, more: object = {}) {
   };
 }
 route("get", "/api/workers", { perm: "worker.read", q: z.object({ all: z.string().optional() }) }, async (x) => {
-  const list = await x.db.worker.findMany({ where: { ...teamWhere(x, "worker.read"), ...(x.q.all ? {} : { status: "active" }) }, orderBy: { code: "asc" } });
+  const list = await x.db.worker.findMany({ where: { ...teamWhere(x, "worker.read"), status: x.q.all ? { not: "removed" } : "active" }, orderBy: { code: "asc" } });
   const due = x.can("wage.read") ? await balances(x.db, "wage") : null;
   return list.map((w) => workerOut(x, w, due ? { due: due.get(w.id) ?? 0 } : {}));
 });
@@ -270,6 +270,7 @@ export async function erasePerson(x: Pick<Ctx, "db" | "me">, id: string) {
   await db.platform.publicLink.updateMany({ where: { factoryId: x.me.factoryId, targetId: id }, data: { revokedAt: new Date() } });
   if (!(await x.db.erasedPerson.count({ where: { workerId: id } }))) await x.db.erasedPerson.create({ data: { workerId: id, code: w.code } as any });
   for (const f of files) await removeRaw(f.path);
+  await logErased(x.me.factoryId, id);
 }
 route("post", "/api/workers/:id/erase", { perm: "settings.write", body: z.object({ code: z.string() }) }, async (x) => {
   const w = await x.db.worker.findUnique({ where: { id: x.p.id! } });

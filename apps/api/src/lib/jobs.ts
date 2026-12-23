@@ -1,0 +1,89 @@
+import { addDays, dhaka, formatTaka, bn } from "@k/core";
+import { db } from "./db.ts";
+import { report } from "./http.ts";
+import { notify } from "./notify.ts";
+import { removeRaw } from "./files.ts";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { config } from "./config.ts";
+
+const each = async (fn: (id: string, f: any) => Promise<void>) => { for (const f of await db.platform.factory.findMany({ where: { deletedAt: null } })) { try { await fn(f.id, f); } catch (e) { report(e, "job:" + fn.name); } } };
+/** জমা রাখা ব্যালান্স ledger-এর সঙ্গে মেলানো; না মিললে ledger-ই ঠিক */
+export async function reconcile(): Promise<{ factoryId: string; wrong: number }[]> {
+  const out: { factoryId: string; wrong: number }[] = [];
+  await each(async function reconcile(id) {
+    const wrong = await db.tenant(id, async (tx) => {
+      const bad = await tx.$queryRaw<{ book: string; subjectId: string; sum: bigint }[]>`SELECT l."book", l."subjectId", sum(l."amount")::bigint AS sum FROM "LedgerEntry" l WHERE l."factoryId" = current_factory() GROUP BY 1, 2
+        HAVING sum(l."amount") <> COALESCE((SELECT b."amount" FROM "Balance" b WHERE b."factoryId" = current_factory() AND b."book" = l."book" AND b."subjectId" = l."subjectId"), 0)`;
+      for (const b of bad) await tx.balance.updateMany({ where: { book: b.book, subjectId: b.subjectId }, data: { amount: b.sum, checkedAt: new Date() } });
+      return bad.length;
+    }, { timeout: 120_000 });
+    if (wrong) { out.push({ factoryId: id, wrong }); console.error(JSON.stringify({ level: "alert", what: "balance_mismatch", factoryId: id, wrong })); }
+  });
+  return out;
+}
+/** মালিকের দিনের সামারি, মজুরির শেষ তারিখ ও প্যাকেজের মেয়াদ */
+export async function daily() {
+  const today = dhaka(Date.now()).date;
+  await each(async function daily(id) {
+    const sub = await db.platform.subscription.findUnique({ where: { factoryId: id } });
+    await db.tenant(id, async (tx) => {
+      const x = { db: tx };
+      if (await tx.notification.count({ where: { kind: "summary", at: { gte: new Date(today + "T00:00:00+06:00") } } })) return;
+      const w = await tx.workEntry.aggregate({ where: { date: today, status: { notIn: ["review", "returned", "corrected"] } }, _sum: { goodM: true, rejectM: true }, _count: true });
+      const present = await tx.attendance.count({ where: { date: today, status: { in: ["present", "half"] } } });
+      const self = await tx.workEntry.findMany({ where: { date: today, status: "approved", source: { in: ["app", "qr", "grid"] } }, select: { byName: true } });
+      if (present || w._count) await notify(x, ["owner"], "summary", "আজকের সামারি", `উপস্থিত ${bn(present)} জন, ভালো পিস ${bn(Number(w._sum.goodM ?? 0) / 1000)}, বাতিল ${bn(Number(w._sum.rejectM ?? 0) / 1000)}। কাজ লিখেছেন: ${[...new Set(self.map((s) => s.byName))].join(", ") || "কেউ না"}।`, "/");
+      for (const r of await tx.wageRun.findMany({ where: { status: { in: ["draft", "checked", "approved", "part_paid"] }, payBy: { lte: addDays(today, 2) } } })) await notify(x, ["owner", "accountant"], "wage", "মজুরি দেওয়ার শেষ তারিখ কাছে", `${r.name}: শেষ তারিখ ${bn(r.payBy!.split("-").reverse().join("/"))}`, `/wages/run?id=${r.id}`);
+      for (const c of await tx.cheque.findMany({ where: { status: "pending", date: { in: [today, addDays(today, 1)] } } })) await notify(x, ["owner", "accountant"], "cash", "চেকের তারিখ", `${c.bank} ${c.no}: ${formatTaka(Number(c.amount))}`, "/cash");
+      if (sub) {
+        const left = Math.ceil((sub.endsAt.getTime() - Date.now()) / 86_400_000);
+        if ([7, 3, 1, 0].includes(left)) await notify(x, ["owner"], "package", "প্যাকেজের মেয়াদ", left > 0 ? `আর ${bn(left)} দিন বাকি।` : "মেয়াদ আজ শেষ। ৭ দিন পর নতুন লেখা বন্ধ হবে।", "/package");
+      }
+    });
+    // শ্রমিকের সীমা: চলতি মাসে সক্রিয় (হাজিরা বা কাজ আছে)
+    if (sub?.workerLimit) {
+      const [u] = (await db.platform.$queryRaw<{ factoryId: string; activeWorkers: bigint }[]>`SELECT * FROM factory_usage(${today.slice(0, 7) + "-01"}, ${today}) WHERE "factoryId" = ${id}::uuid`);
+      const over = Number(u?.activeWorkers ?? 0) > sub.workerLimit;
+      if (over !== !!sub.overLimitSince) await db.platform.subscription.update({ where: { factoryId: id }, data: { overLimitSince: over ? new Date() : null } });
+      if (over && !sub.overLimitSince) await db.tenant(id, (tx) => notify({ db: tx }, ["owner"], "package", "শ্রমিকের সীমা পেরিয়েছে", `প্যাকেজে ${bn(sub.workerLimit!)} জন, এ মাসে সক্রিয় ${bn(Number(u!.activeWorkers))} জন। ৭ দিনের মধ্যে প্যাকেজ বাড়ান।`, "/package"));
+    }
+  });
+}
+export async function cleanup() {
+  const now = new Date(), old = new Date(Date.now() - 90 * 86_400_000);
+  await db.platform.rateLimit.deleteMany({ where: { resetAt: { lt: now } } });
+  await db.platform.loginTicket.deleteMany({ where: { expiresAt: { lt: now } } });
+  await db.platform.session.deleteMany({ where: { expiresAt: { lt: old } } });
+  await db.platform.siteEvent.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } });
+  for (const f of await db.platform.factory.findMany({ where: { purgeAt: { lt: now } } })) {
+    await db.platform.$executeRaw`SELECT purge_factory(${f.id}::uuid)`;
+    await rm(join(config.storageDir, f.id), { recursive: true, force: true });
+    await db.platform.platformAudit.create({ data: { by: "system", action: "purge_factory", factoryId: f.id } });
+  }
+}
+/** রাখার মেয়াদ পেরোনো চলে যাওয়া শ্রমিকের ব্যক্তিগত তথ্য; আর restore-এর পর মোছা মানুষ আবার মোছা */
+export async function retention() {
+  const { erasePerson } = await import("../routes/workers.ts"), { settingsOf } = await import("./setup.ts");
+  await each(async function retention(id) {
+    const ids = await db.tenant(id, async (tx) => {
+      const years = (await settingsOf(tx, id)).wage.retentionYears, limit = addDays(dhaka(Date.now()).date, -365 * years);
+      const due = await tx.worker.findMany({ where: { status: "left", leaveDate: { lt: limit }, anonymisedAt: null }, select: { id: true } });
+      const again = await tx.worker.findMany({ where: { anonymisedAt: null, id: { in: (await tx.erasedPerson.findMany()).map((e) => e.workerId) } }, select: { id: true } });
+      return [...due, ...again].map((w) => w.id);
+    });
+    for (const w of ids) await db.tenant(id, (tx) => erasePerson({ db: tx, me: { factoryId: id } as any }, w));
+  });
+}
+export { removeRaw };
+let last = "";
+/** একাধিক প্রসেস চললেও advisory lock-এ একটিই কাজ করে */
+export async function tick(now = Date.now()) {
+  const h = dhaka(now), hour = new Date(now + 6 * 3_600_000).getUTCHours(), key = h.date + "-" + hour;
+  if (last === key) return;
+  last = key;
+  const jobs: Record<number, () => Promise<unknown>> = { 2: async () => { await reconcile(); await retention(); }, 3: cleanup, 20: daily };
+  if (!jobs[hour]) return;
+  const { count } = await db.platform.loginTicket.createMany({ data: [{ codeHash: "job:" + key, kind: "job", data: {}, expiresAt: new Date(now + 3 * 86_400_000) }], skipDuplicates: true });
+  if (count) await jobs[hour]();
+}

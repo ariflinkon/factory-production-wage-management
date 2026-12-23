@@ -1,0 +1,16 @@
+import { serve } from "@hono/node-server";
+import { compress } from "hono/compress";
+import { Hono } from "hono";
+import { api, config } from "./app.ts";
+import "./web.ts";
+import { tick } from "./lib/jobs.ts";
+import { pushTick } from "./lib/push.ts";
+import { report } from "./lib/http.ts";
+import { closeBrowser } from "./print/render.ts";
+import { db } from "./lib/db.ts";
+const app = new Hono(); app.use(compress()); app.route("/", api);
+app.onError((e, c) => (api as any).errorHandler(e, c));
+const server = serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`http://localhost:${i.port}`));
+const jobs = [setInterval(() => tick().catch((e) => report(e, "tick")), 60_000), setInterval(() => pushTick().catch((e) => report(e, "push")), 20_000)];
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { jobs.forEach(clearInterval); server.close(async () => { await closeBrowser(); await db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 8000).unref(); });
+process.on("unhandledRejection", (e) => report(e, "unhandled"));

@@ -11,7 +11,7 @@ describe("মজুরি: পুরো পথ", () => {
     await ok(f.work(w.id, "সেলাই", ago(5), 115, { rejectM: qty(5) }));
     const e = await ok(f.work(w.id, "আয়রন", ago(5), 10));
     expect(e.rateMissing).toBe(true);
-    let r = await f.run(ago(7), ago(1));
+    const r = await f.run(ago(7), ago(1));
     let s = await f.slip(r.id, w.id);
     expect(s.net).toBe(taka("483"));
     expect(s.lines).toHaveLength(1);

@@ -24,7 +24,7 @@ export async function factory(o: { pack?: string; endsInDays?: number; kind?: st
   const owner = await db.platform.ownerAccount.create({ data: { externalId: ext, name: "মালিক" } });
   const f = await createFactory({ ownerExternalId: ext, owner, name: "টেস্ট কারখানা", kind: o.kind ?? "sewing" });
   const day = 86_400_000;
-  await db.platform.subscription.create({ data: { factoryId: f.id, source: "manual", package: o.pack ?? "both", trial: false, workerLimit: o.workerLimit ?? 150, startsAt: new Date(Date.now() - (o.startedDaysAgo ?? 15) * day), endsAt: new Date(Date.now() + (o.endsInDays ?? 15) * day) } });
+  await db.platform.subscription.create({ data: { factoryId: f.id, source: "manual", package: "both", trial: false, workerLimit: o.workerLimit ?? 150, startsAt: new Date(Date.now() - (o.startedDaysAgo ?? 15) * day), endsAt: new Date(Date.now() + (o.endsInDays ?? 15) * day) } });
   const ownerMember = await db.tenant(f.id, (tx) => tx.member.findFirstOrThrow({ where: { role: "owner" } }));
   const as = async (role: string, client: "web" | "app" = "web", over: any = {}): Promise<Caller> => {
     const m = role === "owner" ? ownerMember : await db.tenant(f.id, async (tx) => tx.member.create({ data: { name: role, role, pinHash: await hashPin("246813"), ...over } as any }));
@@ -37,6 +37,8 @@ export async function factory(o: { pack?: string; endsInDays?: number; kind?: st
   const products = await ok(own("GET", "/api/products")), steps = await ok(own("GET", "/api/steps"));
   const step = (name: string) => steps.find((s: any) => s.name === name).id as string;
   const product = products[0].id as string;
+  // তালিকা আনতে ওয়েব লাগে, তাই চাওয়া প্যাকেজ বসে শেষে
+  if (o.pack) await db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: o.pack } });
   return {
     id: f.id, owner: own, as, product, step, products, ext,
     worker: (name: string, over: object = {}) => ok(own("POST", "/api/workers", { name, joinDate: ago(400), ...over })),

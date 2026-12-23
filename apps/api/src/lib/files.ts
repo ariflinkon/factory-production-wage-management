@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { Tx } from "@k/db";
@@ -29,3 +29,6 @@ export async function saveFile(tx: Tx, factoryId: string, up: { bytes: Buffer; m
   await putRaw(path, up.bytes);
   return tx.storedFile.create({ data: { path, mime: up.mime, size: up.bytes.length, purpose, subjectId, by } as any });
 }
+/** মোছা মানুষের id database-এর বাইরে, তাই পুরোনো backup ফেরালেও "erase-again" আবার মুছতে পারে। শুধু id, নাম নয়। */
+export async function logErased(factoryId: string, workerId: string) { await mkdir(dirname(config.erasedLog), { recursive: true }); await appendFile(config.erasedLog, JSON.stringify({ factoryId, workerId }) + "\n"); }
+export async function erasedAll(): Promise<{ factoryId: string; workerId: string }[]> { try { return (await readFile(config.erasedLog, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }

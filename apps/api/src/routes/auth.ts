@@ -11,6 +11,7 @@ import { cookie, newSession, ticket, useTicket } from "../lib/session.ts";
 import { settingsOf } from "../lib/setup.ts";
 import { publicBrand, platformSetting } from "../lib/platform.ts";
 import { PERMS, can } from "@k/core";
+import { openChannels } from "../lib/channels.ts";
 
 /** ---------- মালিক: GeckoX login। অ্যাপে system browser-এ খোলে, তারপর PKCE দিয়ে ফেরে ---------- */
 api.get("/login", async (c) => {
@@ -146,7 +147,7 @@ api.get("/api/me", async (c) => {
     factory: { id: f.id, name: f.name, kind: f.kind, mode: f.mode, modules: f.modules, setupStep: f.setupStep, isDemo: f.isDemo, logo: !!f.logoFile, locale: f.locale },
     // অ্যাপের উত্তরে দাম বা কেনার লিংক নেই
     package: { kind: sub.package, blocked, trial: sub.trial, state: sub.state, endsAt: sub.endsAt, daysLeft: Math.ceil((sub.endsAt.getTime() - Date.now()) / 86_400_000), workerLimit: sub.workerLimit, features: ["production", "costing", "units"].filter((k) => hasFeature(sub.features, k)), ...(me.client === "web" && me.role === "owner" ? { plansUrl: plansUrl() } : {}) },
-    brand: await publicBrand(), support, ...data,
+    brand: await publicBrand(), support, ...(await (async () => { const c = await openChannels(sub.package); return c.length ? { channels: c } : {}; })()), ...((await platformSetting("ai")).on ? { ai: true } : {}), ...data,
   })));
 });
 api.get("/api/brand", async (c) => { c.header("Cache-Control", "public, max-age=60"); return c.json(await publicBrand()); });

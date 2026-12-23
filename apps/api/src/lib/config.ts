@@ -18,6 +18,7 @@ export const config = {
   dbPlatform: need("DATABASE_PLATFORM_URL", "postgresql://karkhana_platform:karkhana_platform@localhost:5432/karkhana"),
   dataKey: key("DATA_KEY"), hashKey: key("HASH_KEY"),
   storageDir: resolve(env.STORAGE_DIR ?? "./storage"),
+  erasedLog: resolve(env.ERASED_LOG ?? "./erased.jsonl"),
   webDir: resolve(env.WEB_DIR ?? "../web/out"),
   geckox: { url: (env.GECKOX_URL ?? "https://geckox.net").replace(/\/$/, ""), code: env.GECKOX_TOOL_CODE ?? "geckox-karkhana", secret: env.GECKOX_TOOL_SECRET ?? "" },
   appOrigins: ["https://localhost", "capacitor://localhost", ...(prod ? [] : ["http://localhost:3000"])],

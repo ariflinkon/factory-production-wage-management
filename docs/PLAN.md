@@ -19,7 +19,7 @@ GeckoX-এ "online tools" চুক্তি আগেই আছে (`docs/onlin
 - দুই GeckoX repo-তে যা লাগবে তা আলাদা branch-এ থাকবে, live-এ নয়।
 
 ## Database
-সব টেবিলে `factoryId` ও RLS (`FORCE`)। App চলে `karkhana_app` user দিয়ে (NOBYPASSRLS, টেবিলের মালিক নয়)। Login ও সুপার অ্যাডমিনের জন্য আলাদা `karkhana_platform` user, যে শুধু প্ল্যাটফর্মের টেবিল দেখে, শ্রমিক বা মজুরি নয়।
+সব টেবিলে `factoryId` ও RLS (ENABLE (টেবিলের মালিক শুধু migration ও backup-এ, চলমান app-এ নয়))। App চলে `karkhana_app` user দিয়ে (NOBYPASSRLS, টেবিলের মালিক নয়)। Login ও সুপার অ্যাডমিনের জন্য আলাদা `karkhana_platform` user, যে শুধু প্ল্যাটফর্মের টেবিল দেখে, শ্রমিক বা মজুরি নয়।
 টাকা একটি append-only `LedgerEntry`-তে (মজুরি, অগ্রিম, ক্যাশ, পার্টি), মাল `StockMove`-এ। মোছা ও অঙ্ক বদলানো database trigger দিয়েই বন্ধ। টেবিলের তালিকা: [SCHEMA.md](SCHEMA.md)।
 
 ## ঝুঁকি
