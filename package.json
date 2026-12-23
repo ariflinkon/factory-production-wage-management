@@ -1,0 +1,28 @@
+{
+  "name": "karkhana",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "db:setup": "node scripts/db-setup.mjs",
+    "db:generate": "pnpm --filter @k/db generate",
+    "dev:api": "pnpm --filter @k/api dev",
+    "dev:web": "pnpm --filter @k/web dev",
+    "build": "pnpm --filter @k/web build && pnpm --filter @k/api build",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "test": "pnpm test:core && pnpm test:api",
+    "test:core": "pnpm --filter @k/core test",
+    "test:api": "pnpm --filter @k/api test",
+    "test:e2e": "playwright test",
+    "seed:demo": "pnpm --filter @k/api seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22",
+    "eslint": "^9",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
