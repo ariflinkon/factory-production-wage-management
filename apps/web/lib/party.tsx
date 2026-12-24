@@ -1,0 +1,16 @@
+"use client";
+import { useState } from "react";
+import { Button, day, Dialog, Empty, Field, Input, NumberInput, Pick, t, Taka, toast } from "@k/ui";
+import { call, fail } from "./api";
+import { Show, todayDhaka, useCan, useGet } from "./hooks";
+import { AccountField } from "./parts";
+import { LEDGER, word } from "./words";
+/** ধনাত্মক = তাঁর কাছে পাব, ঋণাত্মক = তাঁকে দেব; সবখানে কথায় লেখা, চিহ্নে নয় */
+export const Due = ({ v }: { v: number }) => (v === 0 ? <span className="muted">{t("হিসাব সমান", "Settled")}</span> : <span><span className="small muted">{v > 0 ? t("পাব", "Owes us") : t("দেব", "We owe")}</span> <Taka v={Math.abs(v)} /></span>);
+export function PartyBook({ id, close, done }: { id: string; close: () => void; done?: () => unknown }) {
+  const q = useGet<any>(`/api/parties/${id}`), can = useCan(), [pay, setPay] = useState(false), [f, set] = useState<any>({ dir: null, amount: null, date: todayDhaka(), accountId: null, note: "" }), [busy, setBusy] = useState(false);
+  const save = async (dir: string) => { setBusy(true); try { await call("POST", `/api/parties/${id}/money`, { dir, amount: f.amount, date: f.date, accountId: f.accountId, note: f.note || null }); toast(t("লেখা হয়েছে", "Saved")); setPay(false); set({ ...f, amount: null, note: "" }); await q.reload(); await done?.(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  return <Dialog title={q.data?.name ?? t("খাতা", "Account")} onClose={close} wide><Show q={q}>{(p) => { const dir = f.dir ?? (p.balance < 0 ? "out" : "in"); return <><p className="big"><Due v={p.balance} /></p>{(p.phone || p.address) && <p className="muted">{[p.phone, p.address].filter(Boolean).join(", ")}</p>}{can("sales.write") && !pay && <Button onClick={() => { set({ ...f, amount: Math.abs(p.balance) || null }); setPay(true); }}>{t("টাকা লেনদেন লিখুন", "Record a payment")}</Button>}
+    {pay && <div className="stack"><Pick options={[["in", t("টাকা পেলাম", "Received")], ["out", t("টাকা দিলাম", "Paid")]] as const} value={dir} onChange={(v) => set({ ...f, dir: v })} /><div className="cols"><Field label={t("টাকা", "Amount")}><NumberInput scale={2} value={f.amount} onChange={(amount) => set({ ...f, amount })} /></Field><Field label={t("তারিখ", "Date")}><Input type="date" max={todayDhaka()} value={f.date} onChange={(e) => set({ ...f, date: e.target.value })} /></Field><AccountField value={f.accountId} onChange={(accountId) => set({ ...f, accountId })} /></div><Field label={t("নোট (ঐচ্ছিক)", "Note (optional)")}><Input value={f.note} onChange={(e) => set({ ...f, note: e.target.value })} /></Field><Button busy={busy} disabled={!f.amount} onClick={() => save(dir)}>{t("সেভ করুন", "Save")}</Button></div>}
+    {p.rows.length ? <div className="tw"><table className="t"><thead><tr><th>{t("তারিখ", "Date")}</th><th className="n">{t("টাকা", "Amount")}</th><th className="n">{t("বাকি", "Balance")}</th></tr></thead><tbody>{p.rows.map((r: any) => <tr key={r.id}><td>{day(r.date)}<br /><span className="small muted">{word(LEDGER, r.kind)}{r.corrects && ` (${t("বাতিল", "reversed")})`}{r.note && `, ${r.note}`}</span></td><td className="n"><Taka v={r.amount} /></td><td className="n"><Due v={r.balance} /></td></tr>)}</tbody></table></div> : <Empty title={t("এখনো কোনো লেনদেন নেই", "No transactions yet")} />}</>; }}</Show></Dialog>;
+}

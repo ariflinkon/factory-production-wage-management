@@ -17,11 +17,14 @@ export default function NewWork() {
   const [who, setWho] = useState<{ workerId?: string; teamId?: string } | null>(null), [job, setJob] = useState<{ productId: string; stepId: string; size: string | null; lotId: string | null } | null>(null), [num, setNum] = useState<Record<Box, string>>({ good: "", reject: "", repair: "" }), [box, setBox] = useState<Box>("good"), [fault, setFault] = useState("worker"), [repair, setRepair] = useState(false), [date, setDate] = useState(todayDhaka()), [pick, setPick] = useState<"who" | "product" | "step" | "size" | "lot" | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<string | null>(null), saving = useRef(false);
   const load = () => offlineData().then((d) => { setL(d); setErr(null); }).catch(setErr);
   useEffect(() => { void load(); }, []);
+  // লটের পাতা থেকে এলে পণ্য ও লট আগে থেকে বসানো থাকে
+  const pinned = useRef<string | null>(null); useEffect(() => { pinned.current = new URLSearchParams(location.search).get("lot"); }, []);
   if (err) return <Failed offline={offline(err)} message={offline(err) ? t("প্রথমবার নেট লাগবে, যাতে শ্রমিক ও কাজের তালিকা ফোনে আসে।", "Connect once so the lists are saved on this device.") : err.message} retry={load} />;
   if (!l) return <Loading />;
   if (!l.workers.length) return <Empty icon={<Users size={44} />} title={t("কোনো শ্রমিক নেই", "No workers yet")} action={can("worker.write") && <Link className="btn" href="/workers/edit">{t("শ্রমিক যোগ করুন", "Add a worker")}</Link>}>{t("আগে শ্রমিক যোগ করুন, তারপর কাজ জমা দিন।", "Add a worker first.")}</Empty>;
   const choose = (w: { workerId?: string; teamId?: string }) => {
-    setWho(w); setPick(null); const p = w.workerId ? l.last.find((x) => x.workerId === w.workerId) : null;
+    setWho(w); setPick(null); const p = w.workerId ? l.last.find((x) => x.workerId === w.workerId) : null, pin = names.lot(pinned.current);
+    if (pin) { const all = stepsOf(l, pin.productId), s = all.find((x) => x.id === p?.stepId) ?? all[0]; if (s) return setJob({ productId: pin.productId, stepId: s.id, size: pin.size, lotId: pin.id }); }
     if (p && names.product(p.productId) && names.step(p.stepId)) setJob({ productId: p.productId, stepId: p.stepId, size: p.size, lotId: names.lot(p.lotId) ? p.lotId : null });
     else if (!job && l.products.length === 1) { const s = stepsOf(l, l.products[0].id); if (s.length === 1) setJob({ productId: l.products[0].id, stepId: s[0].id, size: null, lotId: null }); }
   };

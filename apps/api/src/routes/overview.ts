@@ -41,7 +41,7 @@ export async function lotBoard(x: Pick<Ctx, "db">, where: object = { status: { i
     // যে ধাপে আগের ধাপের ভালো পিস জমে আছে সেখানেই লট
     let at = list.findIndex((s, i) => (i ? list[i - 1]!.goodM : Number(l.qtyM)) - s.goodM - s.rejectM > 0);
     if (at < 0) at = list.length - 1;
-    const lastMove = list.map((s) => s.last?.getTime() ?? 0).reduce((a, b) => Math.max(a, b), 0), since = new Date(Math.max(lastMove, l.statusAt.getTime()));
+    const lastMove = list.map((s) => s.last?.getTime() ?? 0).reduce((a, b) => Math.max(a, b), 0), since = l.status === "paused" ? l.statusAt : new Date(Math.max(lastMove, l.statusAt.getTime()));
     return { ...l, product: pn.get(l.productId)?.name, unit: pn.get(l.productId)?.unit, steps: list, at: list[at]?.stepId ?? null, waitingM: at >= 0 && list[at] ? Math.max(0, (at ? list[at - 1]!.goodM : Number(l.qtyM)) - list[at]!.goodM - list[at]!.rejectM) : 0, since, doneM: list.at(-1)?.goodM ?? 0 };
   });
 }

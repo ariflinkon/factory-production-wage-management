@@ -17,7 +17,7 @@ export const MODULES: { key: string; label: () => string; about: () => string; f
   { key: "units", label: () => t("একাধিক ইউনিট", "Several units"), about: () => t("ইউনিট, বদলি ও ইউনিটের হিসাব", "Units, transfers and results by unit"), feature: "units" },
 ];
 /** বানানো শেষ এমন অংশ; মেনু ও সেটিংস শুধু এগুলোই দেখায় */
-export const READY = new Set<string>([]);
+export const READY = new Set<string>(["orders", "production", "stock", "sub", "quality", "machines"]);
 export const NAV: NavItem[] = [
   { href: "/", label: () => t("হোম", "Home"), icon: Home, group: "daily" },
   { href: "/attendance", label: () => t("হাজিরা", "Attendance"), icon: BookOpenCheck, perm: "attendance.read", group: "daily" },
@@ -27,12 +27,12 @@ export const NAV: NavItem[] = [
   { href: "/wages", label: () => t("মজুরি", "Wages"), icon: Banknote, perm: "wage.read", group: "daily" },
   { href: "/leaves", label: () => t("ছুটি", "Leave"), icon: CalendarDays, perm: "worker.read", group: "daily" },
   { href: "/disputes", label: () => t("শ্রমিকের অভিযোগ", "Worker complaints"), icon: MessageSquareWarning, perm: "work.review", group: "daily" },
-  { href: "/orders", label: () => t("অর্ডার", "Orders"), icon: ShoppingCart, perm: "sales.read", module: "orders", group: "make" },
+  { href: "/orders", label: () => t("অর্ডার", "Orders"), icon: ShoppingCart, perm: "production.read", module: "orders", group: "make" },
   { href: "/board", label: () => t("উৎপাদন বোর্ড", "Production board"), icon: KanbanSquare, perm: "production.read", module: "production", group: "make" },
   { href: "/materials", label: () => t("কাঁচামাল", "Materials"), icon: Boxes, perm: "stock.request", module: "stock", group: "make" },
   { href: "/subcontract", label: () => t("বাইরের কারিগর", "Subcontract"), icon: Truck, perm: "production.write", module: "sub", group: "make" },
-  { href: "/quality", label: () => t("মান যাচাই", "Quality"), icon: PackageCheck, perm: "work.review", module: "quality", group: "make" },
-  { href: "/machines", label: () => t("মেশিন", "Machines"), icon: Wrench, perm: "production.write", module: "machines", group: "make" },
+  { href: "/quality", label: () => t("মান যাচাই", "Quality"), icon: PackageCheck, perm: "work.approve", module: "quality", group: "make" },
+  { href: "/machines", label: () => t("মেশিন", "Machines"), icon: Wrench, perm: "work.approve", module: "machines", group: "make" },
   { href: "/costing", label: () => t("পিসের খরচ", "Cost per piece"), icon: Calculator, perm: "profit.read", module: "costing", group: "money" },
   { href: "/quotes", label: () => t("দাম হিসাব", "Price quote"), icon: Tags, perm: "profit.read", module: "costing", group: "money" },
   { href: "/sales", label: () => t("বিক্রি ও বকেয়া", "Sales and dues"), icon: Package, perm: "sales.read", module: "sales", group: "money" },

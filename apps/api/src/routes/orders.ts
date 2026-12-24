@@ -35,7 +35,7 @@ route("get", "/api/orders/:id", { perm: "production.read" }, async (x) => {
 route("post", "/api/orders", { perm: "sales.write", body: zOrder.extend({ status: z.enum(["quotation", "confirmed"]).default("confirmed"), advance: zMoney.default(0), accountId: zId.nullish(), photo: z.string().optional() }) }, async (x) => {
   const { lines, advance, accountId, photo, ...o } = x.body; await check(x, x.body);
   if (o.status === "quotation" && advance) throw bad("কোটেশনে অগ্রিম নয়। আগে অর্ডার পাকা করুন।", "Confirm the order before taking an advance.");
-  const code = "O" + String(await nextNo(x.db, "order")).padStart(3, "0"), r = await x.db.order.create({ data: { ...o, code, advance } as any });
+  const code = "ORD" + String(await nextNo(x.db, "order")).padStart(3, "0"), r = await x.db.order.create({ data: { ...o, code, advance } as any });
   await x.db.orderLine.createMany({ data: lines.map((l) => ({ ...l, size: l.size || null, color: l.color || null, orderId: r.id })) as any });
   if (photo) await x.db.order.update({ where: { id: r.id }, data: { samplePhoto: (await saveFile(x.db, x.me.factoryId, decodeUpload(photo), "order", r.id, x.me.memberId)).id, sampleStatus: "sent" } });
   await partyMoney(x, { partyId: o.partyId, dir: "in", amount: advance, accountId, date: o.date, kind: "order_advance", refType: "Order", refId: r.id, note: `অর্ডার ${code}` });
