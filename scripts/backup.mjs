@@ -3,7 +3,7 @@
  *   node scripts/backup.mjs check [ফাইল]         প্রতি মাসে: সাময়িক database-এ ফিরিয়ে সব টাকার যোগফল মেলায়, তারপর সেটি মোছে
  *   node scripts/backup.mjs restore <ফাইল>       খালি database (DATABASE_OWNER_URL) ও STORAGE_DIR-এ ফেরায়
  *  env: DATABASE_OWNER_URL, BACKUP_KEY (৩২ বাইট base64), BACKUP_DIR, STORAGE_DIR, ERASED_LOG, BACKUP_REMOTE (rclone-এর ঠিকানা, যেমন r2:karkhana) */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { copyFile, cp, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -20,6 +20,14 @@ const exists = (p) => stat(p).then(() => true, () => false);
 /** password command line-এ যায় না, তাই process তালিকায় দেখা যায় না */
 function pgEnv(url) { const u = new URL(url); return { args: ["-h", u.hostname, "-p", u.port || "5432", "-U", decodeURIComponent(u.username)], name: u.pathname.slice(1), env: { ...env, PGPASSWORD: decodeURIComponent(u.password), ...(u.searchParams.get("sslmode") ? { PGSSLMODE: u.searchParams.get("sslmode") } : {}) } }; }
 const sh = (cmd, args, opt = {}) => new Promise((ok, no) => { const p = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"], ...opt }); let err = ""; p.stderr.on("data", (d) => { err = (err + d).slice(-2000); }); p.on("error", no); p.on("close", (c) => (c ? no(new Error(`${cmd} ব্যর্থ (${c}): ${err}`)) : ok())); });
+/** server-এর সমান version-এর pg_dump/pg_restore লাগে; নতুনটির dump পুরোনো server-এ ফেরে না, আর তা ধরা পড়ে বিপদের দিনে। তাই backup-এর সময়ই থামে। */
+async function pgTool(url, name) {
+  const major = Math.floor(await withDb(url, async (c) => Number((await c.query("SHOW server_version_num")).rows[0].server_version_num)) / 10000), own = `/usr/lib/postgresql/${major}/bin/${name}`;
+  if (await exists(own)) return own;
+  const found = Number(/ (\d+)/.exec(execFileSync(name, ["--version"], { encoding: "utf8" }))?.[1]);
+  if (found !== major) throw new Error(`database PostgreSQL ${major}, কিন্তু ${name} ${found}। postgresql-client-${major} বসান।`);
+  return name;
+}
 async function withDb(url, fn) { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return await fn(c); } finally { await c.end(); } }
 
 /** যা মিললে বলা যায় হিসাব হুবহু ফিরেছে: প্রতিটি খাতার যোগফল, প্রতি মানুষের ব্যালান্সের ছাপ, আর সব টেবিলের সারি */
@@ -56,6 +64,7 @@ const note = (url, k, v) => withDb(url, (c) => c.query(`INSERT INTO "PlatformSet
 
 export async function run() {
   const url = need("DATABASE_OWNER_URL"), work = await mkdtemp(join(tmpdir(), "karkhana-backup-"));
+  const tool = await pgTool(url, "pg_dump");
   key(); await mkdir(dir(), { recursive: true, mode: 0o700 });
   try {
     await withDb(url, async (c) => {
@@ -63,7 +72,7 @@ export async function run() {
       await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
       const snap = (await c.query("SELECT pg_export_snapshot() AS s")).rows[0].s, p = pgEnv(url);
       await writeFile(join(work, "manifest.json"), JSON.stringify({ at: new Date().toISOString(), ...(await fingerprint(c)) }), { mode: 0o600 });
-      await sh("pg_dump", [...p.args, "-Fc", "--snapshot", snap, "-f", join(work, "db.dump"), p.name], { env: p.env });
+      await sh(tool, [...p.args, "-Fc", "--snapshot", snap, "-f", join(work, "db.dump"), p.name], { env: p.env });
       await c.query("COMMIT");
     });
     await mkdir(join(work, "storage"));
@@ -85,7 +94,7 @@ async function unpack(file, work) { await unseal(file, join(work, "all.tar")); a
 async function load(url, work, manifest) {
   const p = pgEnv(url), tables = await withDb(url, async (c) => (await c.query(`SELECT count(*)::int AS n FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace`)).rows[0].n);
   if (tables) throw new Error("database খালি নয়। চলমান হিসাবের ওপর ফেরানো হয় না; নতুন খালি database দিন।");
-  await sh("pg_restore", [...p.args, "-d", p.name, "--no-owner", "--exit-on-error", "--single-transaction", join(work, "db.dump")], { env: p.env });
+  await sh(await pgTool(url, "pg_restore"), [...p.args, "-d", p.name, "--no-owner", "--exit-on-error", "--single-transaction", join(work, "db.dump")], { env: p.env });
   const bad = differences(manifest, await withDb(url, fingerprint));
   if (bad.length) throw new Error("হিসাব মেলেনি:\n" + bad.join("\n"));
 }
