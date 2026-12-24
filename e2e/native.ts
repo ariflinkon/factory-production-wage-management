@@ -20,8 +20,8 @@ try {
   const verifier = randomBytes(48).toString("base64url"), o = await owner("mobile", createHash("sha256").update(verifier).digest("base64url"));
   expect(await plugin(p, "SecureStore", "set", { key: "verifier", value: verifier })).not.toHaveProperty("e"); expect(await plugin(p, "SecureStore", "get", { key: "verifier" })).toEqual({ v: { value: verifier } });
   adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", `karkhana://auth?code=${o.code}`, PKG);
-  await setup(p); step("karkhana:// লিংকে ফিরে মালিক ঢোকে, সেটআপ শেষ হয়");
-  await btn(p, "সেটআপ শেষ").click(); await expect(p.getByText("আজকের ভালো পিস")).toBeVisible();
+  await setup(p, 60_000); step("karkhana:// লিংকে ফিরে মালিক ঢোকে, সেটআপ শেষ হয়");
+  await btn(p, "সেটআপ শেষ").click(); await expect(p.getByText("আজকের ভালো পিস")).toBeVisible({ timeout: 60_000 });
 
   const token = ((await plugin(p, "SecureStore", "get", { key: "token" })) as any).v.value as string; expect(token.length).toBeGreaterThan(20);
   expect(within("cat shared_prefs/secure.xml")).not.toContain(token); step("token ফোনের ফাইলে পড়া যায় না");
@@ -33,7 +33,7 @@ try {
   adb("reverse", "--remove", "tcp:4100");
   await p.getByText("শ্রমিক বা দল বাছুন").click(); await btn(p, /রহিমা/).click(); await p.getByText("পণ্য ও ধাপ বাছুন").click(); await btn(p, "পোলো শার্ট").click(); await btn(p, "কাটিং").click();
   for (const k of ["৫", "০"]) await btn(p, k).click(); await btn(p, "জমা দিন").click();
-  await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible(); step("নেট ছাড়া জমা দেওয়া যায়");
+  await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 30_000 }); step("নেট ছাড়া জমা দেওয়া যায়");
   adb("shell", "am", "force-stop", PKG); p = await start();
   await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 60_000 }); step("অ্যাপ বন্ধ করে নেট ছাড়া খুললেও এন্ট্রি ও login থাকে");
   adb("reverse", "tcp:4100", "tcp:4100"); await btn(p, "এখন পাঠান").click(); await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toHaveCount(0, { timeout: 60_000 });

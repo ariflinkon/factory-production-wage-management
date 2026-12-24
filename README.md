@@ -10,6 +10,7 @@ GeckoX-Business-Hub হলো Laravel + MySQL। MySQL-এ row level security �
 | `packages/core` | টাকার হিসাব, আইন, প্যাকেজ, অনুমতি। database ছাড়া, পুরো টেস্ট করা |
 | `packages/db` | schema, migration, RLS, append-only ledger |
 | `apps/api` | Hono API, PDF, Excel, রাতের কাজ |
+| `apps/mobile` | Capacitor: Android ও iOS, নিজের plugin (Keystore, লক, প্রিন্টার) |
 | `apps/web` | ওয়েব ও অ্যাপের পাতা, সুপার অ্যাডমিন, পাবলিক পাতা |
 | `e2e` | আসল ব্রাউজারের টেস্ট |
 
@@ -27,4 +28,10 @@ pnpm build && WEB_DIR=../web/out pnpm --filter @k/api start   # http://localhost
 `pnpm test` (হিসাব ও API), `pnpm test:e2e` (ব্রাউজার), `pnpm typecheck`, `pnpm lint`।
 
 ## আরও পড়ুন
-[SPEC](docs/SPEC.md) · [অগ্রগতি](docs/PROGRESS.md) · [সিদ্ধান্ত](docs/DECISIONS.md) · [প্ল্যান](docs/PLAN.md)
+[SPEC](docs/SPEC.md) · [অগ্রগতি](docs/PROGRESS.md) · [সিদ্ধান্ত](docs/DECISIONS.md) · [প্ল্যান](docs/PLAN.md) · [database](docs/SCHEMA.md)
+
+**চালানো:** [সার্ভারে বসানো](docs/DEPLOY.md) · [backup ও ফেরানো](docs/BACKUP.md) · [মোবাইল অ্যাপ](docs/MOBILE.md) · [Store-এর কাগজ](docs/STORE.md)
+
+**ব্যবহার:** [সুপার অ্যাডমিন](docs/guides/super-admin.md) · [মালিক](docs/guides/owner.md) · [সুপারভাইজার](docs/guides/supervisor.md)
+
+**অবস্থা:** [৩৭টি টেস্টের ফল](docs/test-report/README.md) · [যা বাকি ও যা মেলাতে হবে](docs/HANDOVER.md)

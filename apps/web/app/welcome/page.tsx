@@ -18,6 +18,8 @@ async function ownerSignIn() {
   const url = `${BASE}/login?client=app&challenge=${challenge}`;
   if (isApp()) await Native.browser.open!({ url }); else location.href = url;
 }
+/** karkhana://auth?code=…; new URL() নয়, কারণ ১৩০-এর আগের WebView নিজস্ব scheme-এর host পড়ে না, তখন login চুপচাপ আটকে যেত */
+function returned(url: string) { const m = /^karkhana:\/\/([a-z]+)\/?(\?[^#]*)?(#.*)?$/.exec(url); return m && { to: m[1], code: new URLSearchParams(m[2] ?? "").get("code"), hash: m[3] ?? "" }; }
 async function finishOwner(code: string) {
   const verifier = await secure.get("verifier"); if (!verifier) return;
   const r = await call("POST", "/api/auth/app/exchange", { code, verifier, device: navigator.userAgent.match(/;\s([^;)]+)\sBuild/)?.[1] ?? "ফোন" });
@@ -29,7 +31,7 @@ export default function Welcome() {
     setAgain(new URLSearchParams(location.search).has("again"));
     get<People>("/api/auth/people").then((d) => { set(d); if (d.people.length === 1) setWho(d.people[0]!.id); }).catch(() => undefined);
     if (!isApp()) return;
-    let h: any; void Native.app.addListener!("appUrlOpen", (e: { url: string }) => { const u = new URL(e.url); if (u.host === "auth") void finishOwner(u.searchParams.get("code")!).then(() => { void Native.browser.close!().catch(() => undefined); router.replace("/"); }).catch(fail); if (u.host === "join") router.push("/join" + u.hash); }).then((x) => { h = x; });
+    let h: any; void Native.app.addListener!("appUrlOpen", (e: { url: string }) => { const u = returned(e.url); if (u?.to === "auth" && u.code) void finishOwner(u.code).then(() => { void Native.browser.close!().catch(() => undefined); router.replace("/"); }).catch(fail); if (u?.to === "join") router.push("/join" + u.hash); }).then((x) => { h = x; });
     return () => { h?.remove?.(); };
   }, []);  
   const key = async (k: string) => {

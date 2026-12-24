@@ -17,12 +17,12 @@ export async function appIn(page: Page, pack = "mobile"): Promise<Owner> {
 export const btn = (p: Page, name: string | RegExp) => p.getByRole("button", { name, exact: typeof name === "string" });
 export const day = (back: number) => new Date(Date.now() + 6 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
 /** সেটআপ: ধরন → ৩ শ্রমিক → রেট → কাজ → স্লিপ */
-export async function setup(p: Page) {
-  await expect(p.getByRole("heading", { name: "আপনার কারখানায় কী তৈরি হয়?" })).toBeVisible();
+export async function setup(p: Page, timeout = 5000) {
+  await expect(p.getByRole("heading", { name: "আপনার কারখানায় কী তৈরি হয়?" })).toBeVisible({ timeout });
   await btn(p, "সেলাই / সাব-কন্ট্রাক্ট").click(); await btn(p, "এগিয়ে যান").click();
   for (const [i, n] of ["করিম", "রহিমা", "সুমন"].entries()) await p.getByLabel(`শ্রমিক ${"১২৩"[i]}`).fill(n);
   await btn(p, "এগিয়ে যান").click();
   await p.getByLabel(/কত টাকা/).fill("৪.২০"); await btn(p, "এগিয়ে যান").click();
   await p.getByLabel(/^ক.{1,2} পিস/).fill("100"); await btn(p, "জমা দিন").click();
-  await btn(p, "হিসাব করে স্লিপ দেখুন").click(); await expect(p.getByText("৪২০.০০").first()).toBeVisible();
+  await btn(p, "হিসাব করে স্লিপ দেখুন").click(); await expect(p.getByText("৪২০.০০").first()).toBeVisible({ timeout });
 }

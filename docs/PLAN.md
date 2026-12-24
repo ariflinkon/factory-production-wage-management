@@ -24,7 +24,7 @@ GeckoX-এ "online tools" চুক্তি আগেই আছে (`docs/onlin
 
 ## ঝুঁকি
 1. GeckoX এখন Hostinger-এ; সেখানে PostgreSQL ও Chromium চলে কি না তা প্ল্যানের ওপর নির্ভর করে। VPS বা managed PostgreSQL লাগবে।
-2. Android SDK এই পরিবেশ থেকে নামানো যায় না (`dl.google.com` বন্ধ)। অনুমতি বা GitHub Actions দিয়ে build হবে।
+2. Android SDK এই পরিবেশ থেকে নামানো যায় না, তাই APK বানানো ও emulator-এ চালানো হয় GitHub Actions-এ।
 3. শ্রম আইনের কয়েকটি ডিফল্ট আইনজীবী দিয়ে মেলাতে হবে (DECISIONS.md)।
 4. Bluetooth প্রিন্টার, বায়োমেট্রিক মেশিন ও কম দামের ফোন আসল ডিভাইসে দেখা বাকি থাকবে।
 
