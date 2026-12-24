@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">উৎপাদন ও মজুরি</string>
+    <string name="title_activity_main">উৎপাদন ও মজুরি</string>
+    <string name="package_name">app.karkhana.mojuri</string>
+    <string name="custom_url_scheme">karkhana</string>
+</resources>

@@ -4,7 +4,16 @@ import { isApp, saveFileOnPhone, secure } from "./native";
 
 /** অ্যাপে আলাদা API ঠিকানা ও Bearer token; ওয়েবে একই ঠিকানা ও httpOnly cookie */
 export const APP = process.env.NEXT_PUBLIC_CLIENT === "app";
-export const BASE = APP ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
+export let BASE = APP ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
+/** ঠিকানা ছাড়া বানানো পরীক্ষার APK-তে প্রথমবার মানুষ ঠিকানা দেয়; প্রকাশের build-এ ঠিকানা বাঁধা */
+export const ASKS_SERVER = APP && !BASE;
+export function loadServer() { if (ASKS_SERVER) BASE = localStorage.getItem("server") ?? ""; return !APP || !!BASE; }
+export async function connectServer(address: string) {
+  const u = "https://" + address.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const r = await fetch(u + "/api/brand", { credentials: "omit", signal: AbortSignal.timeout(15_000) }); if (!r.ok || !(await r.json()).color) throw new Error("server");
+  localStorage.setItem("server", u); BASE = u;
+}
+export function forgetServer() { localStorage.removeItem("server"); location.replace("/"); }
 export const VERSION = process.env.NEXT_PUBLIC_VERSION ?? "1.0.0";
 export class ApiError extends Error { constructor(public status: number, public code: string, message: string, public data?: any) { super(message); } }
 export const offline = (e: unknown) => e instanceof ApiError && e.code === "OFFLINE";

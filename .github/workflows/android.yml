@@ -1,0 +1,31 @@
+# পরীক্ষার APK। প্রকাশের AAB আলাদা: docs/DEPLOY.md
+name: android
+on:
+  push: { branches: ["**"], paths: ["apps/mobile/**", "apps/web/**", "packages/ui/**", "packages/core/**", ".github/workflows/android.yml"] }
+  workflow_dispatch: { inputs: { api_url: { description: "সার্ভারের ঠিকানা (https)। ফাঁকা রাখলে অ্যাপে লিখতে হবে", required: false } } }
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+        working-directory: apps/mobile
+        env: { API_URL: "${{ inputs.api_url }}" }
+      - run: pnpm exec cap sync android
+        working-directory: apps/mobile
+      - run: chmod +x gradlew && ./gradlew assembleDebug lintDebug --no-daemon
+        working-directory: apps/mobile/android
+        env: { APP_BUILD: "${{ github.run_number }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: karkhana-test-apk, path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: lint, path: apps/mobile/android/app/build/reports, if-no-files-found: ignore }

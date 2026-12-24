@@ -18,3 +18,8 @@ playwright-report/
 .DS_Store
 next-env.d.ts
 .next-app
+erased.jsonl
+apps/mobile/www/
+.next-mobile/
+google-services.json
+GoogleService-Info.plist

@@ -6,6 +6,7 @@ import { Area, ask, Button, day, Field, Input, n, Note, Pick, qtyText, Select, t
 import { call, fail, raw } from "@/lib/api";
 import { Show, todayDhaka, useBusy, useCan, useGet } from "@/lib/hooks";
 import { offlineData } from "@/lib/outbox";
+import { isApp } from "@/lib/native";
 import { FileButton, Page, shrink } from "@/lib/page";
 import { type Lists, stepsOf } from "@/lib/workform";
 interface Row { id: string; read: string; workerId: string; productId: string; stepId: string; size: string; good: string; reject: string; repair: string; sure: boolean; state?: "ok" | "err" | "ask"; why?: string }
@@ -25,7 +26,7 @@ export default function Ai() {
       {can("settings.write") && <p className="small muted">{t(`${d.consent.by} ${day(d.consent.at.slice(0, 10))} তারিখে সম্মতি দিয়েছেন।`, `${d.consent.by} agreed on ${day(d.consent.at.slice(0, 10))}.`)} <button type="button" className="link" onClick={async () => { if (await ask(t("সম্মতি তুলে নেবেন?", "Withdraw consent?"), t("ছবি ও ভয়েস থেকে লেখা বন্ধ হবে। আগে জমা দেওয়া কাজ থাকবে।", "Photo and voice entry will stop. Saved work stays."))) void consent(false); }}>{t("সম্মতি তুলে নিন", "Withdraw")}</button></p>}</>}</Show></Page>;
 }
 function Voice({ text, set, busy, go }: { text: string; set: (s: string) => void; busy: boolean; go: () => void }) {
-  const Rec = typeof window === "undefined" ? null : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition), r = useRef<any>(null), now = useRef(text), [on, setOn] = useState(false); now.current = text;
+  const Rec = typeof window === "undefined" || isApp() ? null : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition), r = useRef<any>(null), now = useRef(text), [on, setOn] = useState(false); now.current = text;
   useEffect(() => () => r.current?.abort?.(), []);
   const start = () => { const v = (r.current = new Rec()); v.lang = "bn-BD"; v.continuous = true; v.onresult = (e: any) => { let s = ""; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) s += e.results[i][0].transcript + " "; if (s) set((now.current + " " + s).trim()); }; v.onend = () => setOn(false); v.onerror = (e: any) => { setOn(false); if (e.error !== "no-speech" && e.error !== "aborted") toast(t("মাইক চালু করা যায়নি। অনুমতি দিন, অথবা কিবোর্ডের মাইক চাপুন।", "The microphone did not start. Allow it, or use the keyboard's mic."), true); }; v.start(); setOn(true); };
   return <section className="sheet form"><p>{t("যেমন বলুন: \"রহিমা সেলাই চল্লিশ পিস, করিম কাটিং একশ বিশ, দুইটা বাতিল।\"", "For example: \"Rahima sewing forty pieces, Karim cutting one hundred twenty, two rejected.\"")}</p>

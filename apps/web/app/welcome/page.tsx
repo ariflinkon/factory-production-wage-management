@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogIn, QrCode } from "lucide-react";
 import { Button, Keypad, Note, t } from "@k/ui";
-import { APP, ApiError, BASE, call, fail, get, session } from "@/lib/api";
+import { APP, ApiError, ASKS_SERVER, BASE, call, fail, forgetServer, get, session } from "@/lib/api";
 import { Wordmark } from "@/lib/boot";
 import { isApp, Native, secure } from "@/lib/native";
 import { ROLE, word } from "@/lib/words";
@@ -51,6 +51,7 @@ export default function Welcome() {
       <div><h1>{t("কে কত কাজ করল, কত মজুরি পাবে", "Who did how much, and what they earn")}</h1><p className="muted">{t("হাজিরা, কাজ, অগ্রিম ও মজুরি এক জায়গায়।", "Attendance, work, advances and wages in one place.")}</p></div>
       <Button wide icon={<LogIn size={20} />} onClick={ownerSignIn}>{t("মালিক: GeckoX account দিয়ে ঢুকুন", "Owner: sign in with GeckoX")}</Button>
       <Link className="btn line wide" href="/join"><QrCode size={20} />{t("কর্মচারী: মালিকের QR স্ক্যান করুন", "Staff: scan the owner's QR")}</Link>
+      {ASKS_SERVER && <Button kind="plain" onClick={forgetServer}>{t("সার্ভারের ঠিকানা বদলান", "Change the server address")}</Button>}
       {!APP && <Link className="btn plain" href="/about">{t("এটি কী, দাম কত, ডেমো দেখুন", "What this is, prices and demo")}</Link>}
       <p className="small muted">{t("মালিকের কাছ থেকে ৬ সংখ্যার PIN-ও নিন। PIN শুধু এই যুক্ত করা ফোনে চলে।", "Ask the owner for your 6-digit PIN too. It works only on a linked phone.")} <Link href="/privacy">{t("গোপনীয়তা", "Privacy")}</Link></p>
     </>}</main>;

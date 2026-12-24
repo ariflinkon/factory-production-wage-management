@@ -1,0 +1,13 @@
+{
+  "appId": "app.karkhana.mojuri",
+  "appName": "উৎপাদন ও মজুরি",
+  "webDir": "www",
+  "backgroundColor": "#263340",
+  "loggingBehavior": "debug",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "CapacitorSQLite": { "androidIsEncryption": true, "iosIsEncryption": true, "iosKeychainPrefix": "karkhana" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

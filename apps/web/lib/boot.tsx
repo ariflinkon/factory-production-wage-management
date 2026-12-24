@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Overlay, setLang, useLang, type Lang } from "@k/ui";
-import { get, session } from "./api";
+import { Button, Field, Input, Note, Overlay, setLang, t, useLang, type Lang } from "@k/ui";
+import { BASE, connectServer, get, loadServer, session } from "./api";
 import type { Brand } from "./hooks";
 let brand: Brand = { name: "উৎপাদন ও মজুরি", nameEn: "Production & Wages", color: "#C2480A", logoLight: null, logoDark: null, icon: null, favicon: null };
 const heard = new Set<() => void>();
@@ -15,18 +15,28 @@ export function applyBrand(b: Brand) {
   try { localStorage.setItem("brand", JSON.stringify(b)); } catch { /* জায়গা নেই */ }
   heard.forEach((f) => f());
 }
-export const src = (p: string | null) => (p ? (process.env.NEXT_PUBLIC_API_URL ?? "") + p : null);
+export const src = (p: string | null) => (p ? BASE + p : null);
 export function useBrand() { const [, set] = useState(0); useEffect(() => { const f = () => set((v) => v + 1); heard.add(f); return () => { heard.delete(f); }; }, []); return brand; }
 export const Mark = ({ b }: { b: Brand }) => <span className="mark" aria-hidden>{b.name.trim()[0]}</span>;
 export function Wordmark() { const b = useBrand(), l = useLang(); return <span className="wordmark">{b.logoLight ? <img src={src(b.logoLight)!} alt={b.name} /> : <><Mark b={b} />{l === "bn" ? b.name : b.nameEn}</>}</span>; }
 export function chooseLang(l: Lang) { setLang(l); document.documentElement.lang = l; localStorage.setItem("lang", l); }
+function Server({ onDone }: { onDone: () => void }) {
+  const [v, set] = useState(""), [busy, setBusy] = useState(false), [bad, setBad] = useState(false);
+  const go = async () => { setBusy(true); setBad(false); try { await connectServer(v); onDone(); } catch { setBad(true); } finally { setBusy(false); } };
+  return <main className="center"><Wordmark /><div><h1>{t("সার্ভারের ঠিকানা দিন", "Enter the server address")}</h1><p className="muted">{t("এটি পরীক্ষার অ্যাপ। যে ওয়েব ঠিকানায় সফটওয়্যারটি চলছে, সেটি লিখুন।", "This is a test app. Enter the web address where the software runs.")}</p></div>
+    <Field label={t("ওয়েব ঠিকানা", "Web address")}><Input value={v} onChange={(e) => set(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="app.example.com" /></Field>
+    {bad && <Note tone="bad">{t("এই ঠিকানায় সফটওয়্যারটি পাওয়া যায়নি। বানান ও ইন্টারনেট দেখে আবার চেষ্টা করুন। ঠিকানায় https থাকতে হবে।", "The software was not found there. Check the spelling and your internet. The address must support https.")}</Note>}
+    <Button wide busy={busy} disabled={!v.trim()} onClick={go}>{t("যুক্ত করুন", "Connect")}</Button></main>;
+}
 export function Boot({ children }: { children: ReactNode }) {
-  const [ready, set] = useState(false);
+  const [ready, set] = useState(false), [ask, setAsk] = useState(false);
   useEffect(() => { void (async () => {
     try { const b = localStorage.getItem("brand"); if (b) applyBrand(JSON.parse(b)); if (localStorage.getItem("lang") === "en") chooseLang("en"); } catch { /* */ }
-    await session.load().catch(() => undefined); set(true);
+    await session.load().catch(() => undefined);
+    if (!loadServer()) { setAsk(true); return; }
+    set(true);
     get<Brand>("/api/brand").then(applyBrand).catch(() => undefined);
-  })(); }, []);
+  })(); }, [ask]);
   useLang();
-  return <>{ready ? children : <div style={{ minHeight: "100dvh" }} />}<Overlay /></>;
+  return <>{ask ? <Server onDone={() => setAsk(false)} /> : ready ? children : <div style={{ minHeight: "100dvh" }} />}<Overlay /></>;
 }

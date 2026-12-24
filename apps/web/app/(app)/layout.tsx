@@ -7,7 +7,7 @@ import { Button, Failed, getLang, Loading, n, t, useLang } from "@k/ui";
 import { APP, ApiError, call, get, offline, session, whenSignedOut } from "@/lib/api";
 import { signOut } from "@/lib/signout";
 import { applyBrand, chooseLang, Mark, src, useBrand } from "@/lib/boot";
-import { MeCtx, forget, type Me } from "@/lib/hooks";
+import { MeCtx, useMe, forget, type Me } from "@/lib/hooks";
 import { allowed, GROUPS, NAV } from "@/lib/nav";
 import { outbox, useOutbox } from "@/lib/outbox";
 import { store } from "@/lib/store";
@@ -36,6 +36,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     });
     setMin(localStorage.getItem("side") === "min"); void load();
   }, []);  
+  // notification-এ চাপলে
+  useEffect(() => { const f = (e: Event) => router.push((e as CustomEvent<string>).detail); window.addEventListener("go", f); return () => window.removeEventListener("go", f); }, []);  
   const id = me?.me.id;
   useEffect(() => { if (id && !me?.me.support) { void outbox.start(id); void registerPush(); } }, [id]);  
   useEffect(() => { if (me?.me.role === "owner" && me.factory.setupStep < 5 && !me.package.blocked && path === "/" && !sessionStorage.getItem("later")) router.replace("/setup"); }, [me, path]);  
@@ -71,7 +73,7 @@ function Strips({ me }: { me: Me }) {
     {me.announcements?.map((a) => <div className="strip" key={a.id}><b>{a.title}</b> {a.body}</div>)}
   </>;
 }
-function AskSupport({ me }: { me: Me }) { const go = async (ok: boolean) => { await call("POST", "/api/support-access", { id: me.ask.id, ok }); location.reload(); }; return <div className="strip"><span className="grow">{t(`সাপোর্ট ২৪ ঘণ্টার জন্য আপনার হিসাব দেখতে চায় (শুধু দেখা)। কারণ: ${me.ask.reason}`, `Support asks to view your data for 24 hours. Reason: ${me.ask.reason}`)}</span><Button onClick={() => go(true)}>{t("দেখতে দিন", "Allow")}</Button><Button kind="line" onClick={() => go(false)}>{t("না", "No")}</Button></div>; }
+function AskSupport({ me }: { me: Me }) { const { reload } = useMe(), go = async (ok: boolean) => { await call("POST", "/api/support-access", { id: me.ask.id, ok }); await reload(); }; return <div className="strip"><span className="grow">{t(`সাপোর্ট ২৪ ঘণ্টার জন্য আপনার হিসাব দেখতে চায় (শুধু দেখা)। কারণ: ${me.ask.reason}`, `Support asks to view your data for 24 hours. Reason: ${me.ask.reason}`)}</span><Button onClick={() => go(true)}>{t("দেখতে দিন", "Allow")}</Button><Button kind="line" onClick={() => go(false)}>{t("না", "No")}</Button></div>; }
 function Blocked({ me }: { me: Me }) {
   return <main className="center"><h1>{APP ? t("আপনার প্যাকেজে মোবাইল অ্যাপ নেই", "Your package does not include the mobile app") : t("আপনার প্যাকেজে ওয়েব নেই", "Your package does not include the web")}</h1>
     {APP ? <p>{t("কম্পিউটারের ব্রাউজারে আগের মতোই কাজ চলবে।", "You can keep working in the browser on a computer.")}</p> : <><p>{t("মোবাইল অ্যাপে আগের মতোই কাজ চলবে, সব হিসাব সেখানে আছে। ওয়েবেও কাজ করতে প্যাকেজ বাড়ান।", "The mobile app works as before. To work here too, upgrade your package.")}</p>{me.me.role === "owner" && <><Link className="btn" href="/package">{t("প্যাকেজ বাড়ান", "Upgrade")}</Link><Link className="btn line" href="/data">{t("সব তথ্য নামান বা account মুছুন", "Export data or delete account")}</Link></>}</>}

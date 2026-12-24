@@ -1,0 +1,24 @@
+{
+  "name": "@k/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "cap sync",
+    "android": "pnpm build:web && cap sync android && cd android && ./gradlew assembleDebug",
+    "icons": "node scripts/icons.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/push-notifications": "9.0.3",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": { "@capacitor/cli": "9.2.1" }
+}
