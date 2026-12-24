@@ -1,7 +1,7 @@
 # পরীক্ষার APK। প্রকাশের AAB আলাদা: docs/DEPLOY.md
 name: android
 on:
-  push: { branches: ["**"], paths: ["apps/mobile/**", "apps/web/**", "packages/ui/**", "packages/core/**", ".github/workflows/android.yml"] }
+  push: { branches: ["**"], paths: ["e2e/native.ts", "apps/mobile/**", "apps/web/**", "packages/ui/**", "packages/core/**", ".github/workflows/android.yml"] }
   workflow_dispatch: { inputs: { api_url: { description: "সার্ভারের ঠিকানা (https)। ফাঁকা রাখলে অ্যাপে লিখতে হবে", required: false } } }
 permissions: { contents: read }
 jobs:
@@ -29,3 +29,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: lint, path: apps/mobile/android/app/build/reports, if-no-files-found: ignore }
+
+  # আসল APK emulator-এ চালানো
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres: { image: "postgres:16", env: { POSTGRES_PASSWORD: postgres }, ports: ["5432:5432"], options: "--health-cmd pg_isready --health-interval 5s --health-retries 10" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: pnpm install --frozen-lockfile && pnpm db:generate
+      - run: pnpm --filter @k/web build && pnpm build:web && pnpm exec cap sync android
+        working-directory: apps/mobile
+        env: { API_URL: "http://localhost:4100" }
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        working-directory: apps/mobile/android
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4a
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node --import tsx e2e/native.ts apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk

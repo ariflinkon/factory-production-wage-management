@@ -6,9 +6,10 @@ import { chooseLang, Wordmark } from "@/lib/boot";
 import { Show, useGet } from "@/lib/hooks";
 import { Languages } from "../w/ui";
 import { Factories, Log, Report } from "./factories";
+import { Health } from "./health";
 import { BrandForm, Coupons, Prices, Switches } from "./money";
 import { Announcements, LawPage, Templates } from "./rules";
-const PAGES = () => ({ report: [t("রিপোর্ট", "Report"), Report], factories: [t("কারখানা", "Factories"), Factories], prices: [t("দাম", "Prices"), Prices], coupons: [t("কুপন", "Coupons"), Coupons], brand: [t("ব্র্যান্ড", "Brand"), BrandForm], switches: [t("সুইচ ও চ্যানেল", "Switches"), Switches], law: [t("আইন ও ন্যূনতম মজুরি", "Law and minimum wage"), LawPage], templates: [t("টেমপ্লেট", "Templates"), Templates], news: [t("ঘোষণা", "Announcements"), Announcements], log: [t("কাজের তালিকা", "Activity log"), Log] }) as Record<string, [string, () => React.ReactNode]>;
+const PAGES = () => ({ report: [t("রিপোর্ট", "Report"), Report], factories: [t("কারখানা", "Factories"), Factories], prices: [t("দাম", "Prices"), Prices], coupons: [t("কুপন", "Coupons"), Coupons], brand: [t("ব্র্যান্ড", "Brand"), BrandForm], switches: [t("সুইচ ও চ্যানেল", "Switches"), Switches], law: [t("আইন ও ন্যূনতম মজুরি", "Law and minimum wage"), LawPage], templates: [t("টেমপ্লেট", "Templates"), Templates], news: [t("ঘোষণা", "Announcements"), Announcements], health: [t("সিস্টেম", "System"), Health], log: [t("কাজের তালিকা", "Activity log"), Log] }) as Record<string, [string, () => React.ReactNode]>;
 /** সুপার অ্যাডমিন। শ্রমিকের নাম, NID বা মজুরি এখানে কোথাও আসে না। */
 export default function Admin() {
   const [tab, set] = useState("report"), me = useGet<any>("/api/admin/me"), pages = PAGES(), [, View] = pages[tab] ?? pages.report!;

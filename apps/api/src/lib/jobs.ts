@@ -1,8 +1,9 @@
 import { addDays, dhaka, formatTaka, bn } from "@k/core";
 import { db } from "./db.ts";
-import { report } from "./http.ts";
+import { alert, report } from "./http.ts";
 import { notify } from "./notify.ts";
-import { removeRaw } from "./files.ts";
+import { erasedAll, logErased, removeRaw } from "./files.ts";
+import { platformSetting } from "./platform.ts";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "./config.ts";
@@ -18,7 +19,7 @@ export async function reconcile(): Promise<{ factoryId: string; wrong: number }[
       for (const b of bad) await tx.balance.updateMany({ where: { book: b.book, subjectId: b.subjectId }, data: { amount: b.sum, checkedAt: new Date() } });
       return bad.length;
     }, { timeout: 120_000 });
-    if (wrong) { out.push({ factoryId: id, wrong }); console.error(JSON.stringify({ level: "alert", what: "balance_mismatch", factoryId: id, wrong })); }
+    if (wrong) { out.push({ factoryId: id, wrong }); alert("balance_mismatch", { factoryId: id, wrong }); }
   });
   return out;
 }
@@ -58,20 +59,36 @@ export async function cleanup() {
   await db.platform.session.deleteMany({ where: { expiresAt: { lt: old } } });
   await each(async function drafts(id) { await db.tenant(id, (tx) => tx.aiDraft.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } })); });
   await db.platform.siteEvent.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } });
-  for (const f of await db.platform.factory.findMany({ where: { purgeAt: { lt: now } } })) {
-    await db.platform.$executeRaw`SELECT purge_factory(${f.id}::uuid)`;
-    await rm(join(config.storageDir, f.id), { recursive: true, force: true });
-    await db.platform.platformAudit.create({ data: { by: "system", action: "purge_factory", factoryId: f.id } });
-  }
+  for (const f of await db.platform.factory.findMany({ where: { purgeAt: { lt: now } } })) await purge(f.id);
+}
+async function purge(id: string) {
+  await db.platform.$executeRaw`SELECT purge_factory(${id}::uuid)`;
+  await rm(join(config.storageDir, id), { recursive: true, force: true });
+  await logErased(id, null);
+  await db.platform.platformAudit.create({ data: { by: "system", action: "purge_factory", factoryId: id } });
+}
+/** সিস্টেম ঠিক আছে কি না: সুপার অ্যাডমিনের পাতা ও দিনে একবার সতর্কতা। কোনো কারখানার ভেতরের তথ্য নেই। */
+export async function health() {
+  const hours = (at?: string) => (at ? Math.floor((Date.now() - Date.parse(at)) / 3_600_000) : null), b = await platformSetting("backup"), r = await platformSetting("restoreTest");
+  const stuck = await db.platform.device.count({ where: { status: "active", pendingCount: { gt: 0 }, lastSeenAt: { lt: new Date(Date.now() - 2 * 86_400_000) } } });
+  return { backup: { hours: hours(b.at), size: b.size ?? null, remote: !!b.remote, late: !b.at || hours(b.at)! > 26 }, restore: { days: r.at ? Math.floor(hours(r.at)! / 24) : null, ok: r.ok ?? null, late: !r.at || !r.ok || hours(r.at)! > 35 * 24 }, stuckPhones: stuck, errors: !!process.env.SENTRY_DSN };
+}
+export async function watch() {
+  const h = await health();
+  if (h.backup.late) alert("backup_late", { hours: h.backup.hours });
+  if (h.restore.late) alert("restore_test_late", { days: h.restore.days });
+  if (h.stuckPhones) alert("sync_stuck", { phones: h.stuckPhones });
 }
 /** রাখার মেয়াদ পেরোনো চলে যাওয়া শ্রমিকের ব্যক্তিগত তথ্য; আর restore-এর পর মোছা মানুষ আবার মোছা */
 export async function retention() {
-  const { erasePerson } = await import("../routes/workers.ts"), { settingsOf } = await import("./setup.ts");
+  const { erasePerson } = await import("../routes/workers.ts"), { settingsOf } = await import("./setup.ts"), log = await erasedAll();
+  // backup-এর পরে পুরো মুছে ফেলা কারখানা ফিরে এলে আবার মোছে
+  for (const f of new Set(log.filter((e) => !e.workerId).map((e) => e.factoryId))) if (await db.platform.factory.count({ where: { id: f } })) await purge(f);
   await each(async function retention(id) {
     const ids = await db.tenant(id, async (tx) => {
       const years = (await settingsOf(tx, id)).wage.retentionYears, limit = addDays(dhaka(Date.now()).date, -365 * years);
       const due = await tx.worker.findMany({ where: { status: "left", leaveDate: { lt: limit }, anonymisedAt: null }, select: { id: true } });
-      const again = await tx.worker.findMany({ where: { anonymisedAt: null, id: { in: (await tx.erasedPerson.findMany()).map((e) => e.workerId) } }, select: { id: true } });
+      const again = await tx.worker.findMany({ where: { anonymisedAt: null, id: { in: [...(await tx.erasedPerson.findMany()).map((e) => e.workerId), ...log.filter((e) => e.factoryId === id && e.workerId).map((e) => e.workerId!)] } }, select: { id: true } });
       return [...due, ...again].map((w) => w.id);
     });
     for (const w of ids) await db.tenant(id, (tx) => erasePerson({ db: tx, me: { factoryId: id } as any }, w));
@@ -84,7 +101,7 @@ export async function tick(now = Date.now()) {
   const h = dhaka(now), hour = new Date(now + 6 * 3_600_000).getUTCHours(), key = h.date + "-" + hour;
   if (last === key) return;
   last = key;
-  const jobs: Record<number, (() => Promise<unknown>) | undefined> = { 2: async () => { await reconcile(); await retention(); }, 3: cleanup, 4: config.demo ? async () => (await import("../demo.ts")).seedDemo() : undefined, 20: daily };
+  const jobs: Record<number, (() => Promise<unknown>) | undefined> = { 2: async () => { await reconcile(); await retention(); }, 3: cleanup, 4: config.demo ? async () => (await import("../demo.ts")).seedDemo() : undefined, 9: watch, 20: daily };
   const job = jobs[hour];
   if (!job) return;
   const { count } = await db.platform.loginTicket.createMany({ data: [{ codeHash: "job:" + key, kind: "job", data: {}, expiresAt: new Date(now + 3 * 86_400_000) }], skipDuplicates: true });

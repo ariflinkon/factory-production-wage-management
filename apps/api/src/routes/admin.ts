@@ -65,6 +65,7 @@ admin("put", "/switches", z.object({ channels: z.object({ whatsapp: zCh, sms: zC
   for (const [k, v] of Object.entries(a.body)) if (v) await savePlatformSetting(k, v, a.name);
   await a.log("switches", null, a.body);
 });
+admin("get", "/health", null, async () => (await import("../lib/jobs.ts")).health());
 admin("get", "/messages", null, async () => db.platform.$queryRaw`SELECT * FROM message_usage(${dhaka(Date.now()).date.slice(0, 7)})`);
 
 /** ---------- কারখানা ---------- */

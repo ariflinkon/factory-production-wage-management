@@ -4,7 +4,8 @@
   "webDir": "www",
   "backgroundColor": "#263340",
   "loggingBehavior": "debug",
-  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "android": { "allowMixedContent": false, "minWebViewVersion": 111 },
+  "server": { "errorPath": "update-phone.html" },
   "ios": { "contentInset": "never" },
   "plugins": {
     "CapacitorSQLite": { "androidIsEncryption": true, "iosIsEncryption": true, "iosKeychainPrefix": "karkhana" },

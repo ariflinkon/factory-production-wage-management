@@ -13,4 +13,5 @@ rmSync(resolve(web, dist), { recursive: true, force: true });
 execFileSync("pnpm", ["exec", "next", "build"], { cwd: web, stdio: "inherit", env: { ...process.env, NEXT_DIST: dist, NEXT_PUBLIC_CLIENT: "app", NEXT_PUBLIC_API_URL: url, NEXT_PUBLIC_VERSION: version, NEXT_PUBLIC_PUSH: push } });
 rmSync(resolve(here, "www"), { recursive: true, force: true });
 cpSync(resolve(web, dist), resolve(here, "www"), { recursive: true, filter: (p) => !/\/(cache|admin|admin\.(html|txt)|about|about\.(html|txt))$/.test(p) });
+cpSync(resolve(here, "update-phone.html"), resolve(here, "www/update-phone.html"));
 console.log(`www তৈরি: ${url || "ঠিকানা অ্যাপে দেওয়া হবে"}, notification ${push === "1" ? "চালু" : "বন্ধ"}`);

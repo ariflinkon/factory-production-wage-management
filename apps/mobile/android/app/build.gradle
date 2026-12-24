@@ -22,6 +22,12 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    lint {
+        // HTML রিপোর্ট বাংলা মন্তব্যের লাইনে নিজেই ভেঙে পড়ে; লেখা রিপোর্ট log-এ আসে
+        htmlReport = false
+        textReport = true
+        checkReleaseBuilds = false
+    }
     signingConfigs {
         release {
             // keystore repo-তে নয়; না থাকলে release build স্বাক্ষরহীন হয়

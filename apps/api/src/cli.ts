@@ -5,6 +5,9 @@ const JOBS: Record<string, () => Promise<unknown>> = {
   prices: async () => (await import("./lib/plans.ts")).savePrices(JSON.parse(await (await import("node:fs/promises")).readFile(process.argv[3]!, "utf8")).rows, "cli", true),
   reconcile: async () => (await import("./lib/jobs.ts")).reconcile(),
   retention: async () => (await import("./lib/jobs.ts")).retention(),
+  /** backup ফেরানোর পর: backup-এর পরে মোছা মানুষ ও কারখানা আবার মোছা */
+  "erase-again": async () => (await import("./lib/jobs.ts")).retention(),
+  watch: async () => (await import("./lib/jobs.ts")).watch(),
   cleanup: async () => (await import("./lib/jobs.ts")).cleanup(),
   daily: async () => (await import("./lib/jobs.ts")).daily(),
 };

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
 import { z } from "zod";
@@ -167,6 +168,20 @@ export function report(e: unknown, where: string) {
   const x = e as any;
   const stack = String(x?.stack ?? "").split("\n").filter((l) => l.trim().startsWith("at ")).slice(0, 6).map((l) => l.trim());
   console.error(JSON.stringify({ level: "error", where, name: x?.name, code: x?.code, stack, ...(config.prod ? {} : { message: String(x?.message).slice(-600) }) }));
+  void toSentry({ level: "error", transaction: where, exception: { values: [{ type: x?.name ?? "Error", value: String(x?.code ?? ""), stacktrace: { frames: stack.map((l) => ({ function: l.replace(/^at /, "") })).reverse() } }] } });
+}
+/** মানুষকে জানানোর মতো ঘটনা: হিসাব না মেলা, backup না হওয়া, sync আটকে থাকা। শুধু সংখ্যা ও কারখানার id। */
+export function alert(what: string, data: Record<string, number | string | boolean | null> = {}) {
+  console.error(JSON.stringify({ level: "alert", what, ...data }));
+  void toSentry({ level: "warning", message: { formatted: what }, extra: data });
+}
+/** Sentry বা একই নিয়মের যেকোনো সেবা। শ্রমিকের কোনো তথ্য, বার্তা, body বা header যায় না। */
+async function toSentry(event: object) {
+  const m = /^(https?):\/\/([^@:]+)(?::[^@]*)?@([^/]+)\/(\d+)$/.exec(process.env.SENTRY_DSN ?? "");
+  if (!m) return;
+  const id = randomUUID().replaceAll("-", ""), at = new Date().toISOString();
+  const body = [{ event_id: id, sent_at: at }, { type: "event" }, { event_id: id, timestamp: at, platform: "node", server_name: "api", environment: config.prod ? process.env.APP_ENV ?? "production" : "development", ...event }].map((v) => JSON.stringify(v)).join("\n");
+  await fetch(`${m[1]}://${m[3]}/api/${m[4]}/envelope/`, { method: "POST", headers: { "Content-Type": "application/x-sentry-envelope", "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=karkhana/1.0, sentry_key=${m[2]}` }, body, signal: AbortSignal.timeout(8_000) }).catch(() => console.error(JSON.stringify({ level: "error", where: "sentry" })));
 }
 export const zDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "তারিখ ঠিক নয়");
 export const zId = z.uuid();

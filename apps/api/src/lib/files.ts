@@ -29,6 +29,6 @@ export async function saveFile(tx: Tx, factoryId: string, up: { bytes: Buffer; m
   await putRaw(path, up.bytes);
   return tx.storedFile.create({ data: { path, mime: up.mime, size: up.bytes.length, purpose, subjectId, by } as any });
 }
-/** মোছা মানুষের id database-এর বাইরে, তাই পুরোনো backup ফেরালেও "erase-again" আবার মুছতে পারে। শুধু id, নাম নয়। */
-export async function logErased(factoryId: string, workerId: string) { await mkdir(dirname(config.erasedLog), { recursive: true }); await appendFile(config.erasedLog, JSON.stringify({ factoryId, workerId }) + "\n"); }
-export async function erasedAll(): Promise<{ factoryId: string; workerId: string }[]> { try { return (await readFile(config.erasedLog, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }
+/** মোছা মানুষের id database-এর বাইরে, তাই পুরোনো backup ফেরালেও "erase-again" আবার মুছতে পারে। শুধু id, নাম নয়; workerId null মানে পুরো কারখানা মোছা হয়েছে। */
+export async function logErased(factoryId: string, workerId: string | null) { await mkdir(dirname(config.erasedLog), { recursive: true }); await appendFile(config.erasedLog, JSON.stringify({ factoryId, workerId }) + "\n"); }
+export async function erasedAll(): Promise<{ factoryId: string; workerId: string | null }[]> { try { return (await readFile(config.erasedLog, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }

@@ -9,7 +9,8 @@
     "build": "esbuild src/main.ts src/cli.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@k/core=../../packages/core/src/index.ts --alias:@k/db=../../packages/db/src/index.ts --outdir=dist",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "seed": "tsx --env-file-if-exists=../../.env src/cli.ts seed"
+    "seed": "tsx --env-file-if-exists=../../.env src/cli.ts seed",
+    "erase-again": "tsx --env-file-if-exists=../../.env src/cli.ts erase-again"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

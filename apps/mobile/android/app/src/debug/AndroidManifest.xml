@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- শুধু পরীক্ষার build: emulator-এর টেস্ট adb দিয়ে localhost-এর API-তে যায়। প্রকাশের build-এ http পুরো বন্ধ। -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network" />
+</manifest>
