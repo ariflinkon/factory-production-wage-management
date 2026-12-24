@@ -20,7 +20,8 @@ class Sqlite implements Store {
     if (!(await q.isSecretStored!()).result) { const key = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""); await q.setEncryptionSecret!({ passphrase: key }); }
     await q.createConnection!({ ...this.o, version: 1, encrypted: true, mode: "secret" }).catch(() => undefined);
     await q.open!(this.o);
-    await q.execute!({ ...this.o, statements: "CREATE TABLE IF NOT EXISTS entry (id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);" });
+    // plugin শুধু ";\n"-এ আলাদা বাক্য চেনে; এক লাইনে দিলে দ্বিতীয় টেবিলটি চুপচাপ বাদ পড়ে
+    await q.execute!({ ...this.o, statements: "CREATE TABLE IF NOT EXISTS entry (id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);" });
   })();
   private async run(statement: string, values: unknown[]) { await this.open; await Native.sqlite.run!({ ...this.o, statement, values }); }
   private async query(statement: string, values: unknown[]): Promise<any[]> { await this.open; return ((await Native.sqlite.query!({ ...this.o, statement, values })).values ?? []).filter((r: any) => !r.ios_columns); }
