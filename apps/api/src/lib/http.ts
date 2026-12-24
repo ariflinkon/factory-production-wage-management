@@ -122,7 +122,7 @@ export function makeCtx(tx: Tx, me: Me, c: Context, features: string[], over: Pa
   };
 }
 /** সবার জন্য খোলা ডেমোতে বাইরে যায়, ফাইল নেয় বা প্রবেশ বদলায় এমন কাজ বন্ধ */
-const DEMO_NO = /^\/api\/(staff|devices|sessions|share|import|account|support-access|messages|export|settings|package|tv)|\/(link|documents|erase)$/;
+const DEMO_NO = /^\/api\/(staff|devices|sessions|share|import|account|support-access|messages|export|settings|package|tv|ai)|\/(link|documents|erase)$/;
 const J = (v: unknown) => JSON.parse(JSON.stringify(v ?? { ok: true }));
 
 export function route<B = any, Q = any>(method: Method, path: string, o: Opts<B, Q>, run: (x: Ctx<B, Q>) => Promise<unknown>) {

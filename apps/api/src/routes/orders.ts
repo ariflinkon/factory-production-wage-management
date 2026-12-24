@@ -73,7 +73,7 @@ route("post", "/api/orders/:id/advance", { perm: "sales.write", feature: "produc
   await x.db.order.update({ where: { id: o.id }, data: { advance: { increment: x.body.amount } } }); await x.audit("advance", "Order", o.id, null, x.body);
 });
 /** অর্ডারের প্রতি সাইজ ও রঙের জন্য লট। lotSizeM দিলে বড় সংখ্যা কয়েক লটে ভাগ হয়। */
-route("post", "/api/orders/:id/lots", { perm: "production.write", feature: "production", body: z.object({ lotSizeM: zQty.nullish() }) }, async (x) => {
+route("post", "/api/orders/:id/lots", { perm: "production.write", feature: "production", body: z.object({ lotSizeM: zQty.nullish(), unitId: zId.nullish() }) }, async (x) => {
   const o = await x.db.order.findUnique({ where: { id: x.p.id! } }); if (!o) throw notFound();
   if (!["confirmed", "production", "part_delivered"].includes(o.status)) throw conflict("আগে অর্ডার পাকা করুন, তারপর লট বানান।", "Confirm the order first.");
   if (o.sampleStatus === "rejected") throw conflict("ক্রেতা নমুনা ফেরত দিয়েছেন। আগে নমুনা অনুমোদন নিন।", "The sample was rejected.");
@@ -81,7 +81,7 @@ route("post", "/api/orders/:id/lots", { perm: "production.write", feature: "prod
   for (const g of Map.groupBy(lines, (l) => [l.productId, l.size ?? "", l.color ?? ""].join("|")).values()) {
     const l = g[0]!; let left = g.reduce((s, v) => s + Number(v.qtyM), 0) - lots.filter((v) => v.productId === l.productId && (v.size ?? "") === (l.size ?? "") && (v.color ?? "") === (l.color ?? "")).reduce((s, v) => s + Number(v.qtyM), 0);
     const each = x.body.lotSizeM || left; if (left > 0 && left / each > 60) throw bad("এত ছোট লটে ভাগ করলে অনেক বেশি লট হবে। প্রতি লটে বেশি পিস দিন।", "That makes too many lots.");
-    while (left > 0) { const q = Math.min(left, each); out.push((await makeLot(x, { productId: l.productId, orderId: o.id, size: l.size, color: l.color, qtyM: q, dueDate: o.dueDate })).code); left -= q; }
+    while (left > 0) { const q = Math.min(left, each); out.push((await makeLot(x, { productId: l.productId, orderId: o.id, size: l.size, color: l.color, qtyM: q, dueDate: o.dueDate, unitId: x.body.unitId })).code); left -= q; }
   }
   if (!out.length) throw conflict("এই অর্ডারের সব পিসের লট আগেই বানানো আছে।", "All pieces already have lots.");
   if (o.status === "confirmed") await x.db.order.update({ where: { id: o.id }, data: { status: "production" } });

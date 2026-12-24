@@ -108,3 +108,21 @@ test("চালান, বিল, টাকা পাওয়া, খরচ ও
   await q.goto(`${WEB}/s#${l.token ?? l.url.split("#")[1]}`); await expect(q.getByRole("heading", { name: "বিল ১" })).toBeVisible(); await expect(q.getByText("৳১০,০০০.০০").first()).toBeVisible();
   await g.close(); await c.close();
 });
+test("ফ্লোরের TV কোড দিয়ে চালু ও বন্ধ; ইউনিট ও বদলি", async ({ page, browser }) => {
+  const o = await owner("both"); await webIn(page, o.id); await setup(page); await btn(page, "সেটআপ শেষ").click();
+  await page.evaluate(async () => { await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json", "x-k": "1" }, body: JSON.stringify({ mode: "full", modules: ["orders", "production", "units"] }) }); });
+  await page.goto("/units"); for (const u of ["মিরপুর", "সাভার"]) { await btn(page, "নতুন ইউনিট").first().click(); await page.getByLabel("ইউনিটের নাম").fill(u); await btn(page, "সেভ করুন").click(); await expect(btn(page, new RegExp(u))).toBeVisible(); }
+  await btn(page, "শ্রমিক বদলি").click(); await page.getByLabel("কোন ইউনিটে যাবেন").selectOption({ label: "সাভার" }); await page.getByLabel(/করিম/).check(); await btn(page, /১ জনকে বদলি/).click(); await expect(page.getByText("ইউনিট ছাড়া থেকে সাভার")).toBeVisible();
+  const c = await browser.newContext({ viewport: { width: 1920, height: 1080 } }), tv = await c.newPage(); await tv.goto(`${WEB}/tv`); const code = (await tv.locator(".tv-code").innerText()).replace(/\D/gu, (x) => (x >= "০" && x <= "৯" ? String("০১২৩৪৫৬৭৮৯".indexOf(x)) : ""));
+  await page.goto("/tv-setup"); await btn(page, "TV যোগ করুন").first().click(); await page.getByLabel("কোথায় লাগবে").fill("সেলাই ফ্লোর"); await page.getByLabel(/৬ সংখ্যার কোড/).fill(code); await btn(page, "TV চালু করুন").click();
+  await expect(tv.getByText("আজকের কাজ")).toBeVisible({ timeout: 15_000 }); await expect(tv.locator(".tv li").first()).toContainText("১০০"); expect(await tv.content()).not.toContain("করিম"); expect(tv.url()).not.toContain("?");
+  await btn(page, "বন্ধ করুন").click(); await btn(page, "হ্যাঁ, করুন").click(); await expect(page.getByText("কোনো TV যোগ করা নেই")).toBeVisible(); await tv.reload(); await expect(tv.locator(".tv-code")).toBeVisible(); await c.close();
+});
+test("AI ডিফল্ট লুকানো; চালু হলে সম্মতি, খসড়া, মানুষ দেখে জমা", async ({ page }) => {
+  const o = await owner("both"); await webIn(page, o.id); await setup(page); await btn(page, "সেটআপ শেষ").click(); await expect(page.getByRole("link", { name: "খাতার ছবি ও ভয়েস" })).toHaveCount(0);
+  await fetch(`${APP}/__ai?on=1`); await page.goto("/ai"); await expect(page.getByRole("link", { name: "খাতার ছবি ও ভয়েস" }).first()).toBeVisible(); await btn(page, "আমি রাজি, চালু করুন").click();
+  await btn(page, "মুখে বলুন").click(); await page.getByLabel(/যা বলা হলো/).fill("রহিমা কাটিং তিরিশ পিস"); await btn(page, "খসড়া বানান").click();
+  await expect(page.getByText("এখনো জমা হয়নি", { exact: false })).toBeVisible(); const rows = page.locator("section[aria-label]"); await expect(rows).toHaveCount(2); await expect(rows.nth(1).getByText("মিলিয়ে দেখুন")).toBeVisible(); await expect(btn(page, /মিলিয়েছি/)).toBeDisabled();
+  await rows.nth(1).getByLabel("শ্রমিক").selectOption({ index: 3 }); await btn(page, /মিলিয়েছি/).click(); if (await btn(page, /মিলিয়েছি/).count()) await btn(page, /মিলিয়েছি/).click({ timeout: 3000 }).catch(() => undefined);
+  await expect(page.getByText("আগে মালিকের", { exact: false })).toHaveCount(0); await page.goto("/work"); await expect(page.locator(".list").getByText("রহিমা")).toBeVisible(); await fetch(`${APP}/__ai?on=0`);
+});

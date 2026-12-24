@@ -14,7 +14,7 @@ import { notify } from "../lib/notify.ts";
 import { slipDocs, slipFile } from "./docs.ts";
 import { FINAL } from "../lib/wagerun.ts";
 
-const ended = () => new Fail(404, "LINK_ENDED", "এই লিংক আর চলে না। কারখানা থেকে নতুন লিংক নিন।", "This link no longer works. Ask the factory for a new one.");
+export const ended = () => new Fail(404, "LINK_ENDED", "এই লিংক আর চলে না। কারখানা থেকে নতুন লিংক নিন।", "This link no longer works. Ask the factory for a new one.");
 export async function useLink(c: Context, kinds: string[]) {
   await limit("link|" + clientIp(c), 120, 300);
   const b = parse(z.object({ token: z.string().max(100) }).loose(), await readJson(c));

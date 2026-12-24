@@ -12,6 +12,7 @@
     "seed": "tsx --env-file-if-exists=../../.env src/cli.ts seed"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/anek-bangla": "^5.3.1",
     "@fontsource/anek-bangla": "^5.3.1",
     "@hono/node-server": "^2.1.13",

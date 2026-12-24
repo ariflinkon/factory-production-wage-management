@@ -224,6 +224,7 @@ model PublicLink {
   tokenHash  String    @unique
   kind       String
   targetId   String    @db.Uuid
+  label      String?
   expiresAt  DateTime?
   revokedAt  DateTime?
   lastSeenAt DateTime?
@@ -1325,6 +1326,20 @@ model MessageLog {
   createdAt DateTime @default(now())
 
   @@index([factoryId])
+}
+
+model Transfer {
+  id         String   @id @default(uuid()) @db.Uuid
+  factoryId  String   @db.Uuid
+  workerId   String   @db.Uuid
+  fromUnitId String?  @db.Uuid
+  toUnitId   String?  @db.Uuid
+  date       String
+  note       String?
+  by         String?
+  createdAt  DateTime @default(now())
+
+  @@index([factoryId, workerId, date])
 }
 
 model AiDraft {

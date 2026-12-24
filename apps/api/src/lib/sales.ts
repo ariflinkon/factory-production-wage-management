@@ -38,18 +38,20 @@ export async function orderLeft(x: Pick<Ctx, "db">, orderId: string) {
   const rows = [...Map.groupBy(lines, sameKey)].map(([k, g]) => { const l = g[0]!, qtyM = g.reduce((s, v) => s + Number(v.qtyM), 0), p = products.get(l.productId); return { productId: l.productId, name: p?.name ?? "", unit: p?.unit ?? "", size: l.size, color: l.color, qtyM, price: Number(l.price), sentM: sent.get(k) ?? 0, leftM: Math.max(0, qtyM - (sent.get(k) ?? 0)), stockM: Math.max(0, stock.filter((s) => sameKey(s) === k).reduce((s, v) => s + v.qtyM, 0)) }; });
   return { order: o, lines: rows };
 }
-export interface Sale { id: string; no: number; date: string; partyId: string; orderId: string | null; deliveryId: string | null; net: number; cost: number; unknownM: number; estimated: boolean; lines: { productId: string; qtyM: number; net: number; cost: number }[] }
+export interface Sale { id: string; no: number; date: string; partyId: string; orderId: string | null; deliveryId: string | null; net: number; cost: number; unknownM: number; estimated: boolean; lines: { productId: string; qtyM: number; net: number; cost: number }[]; lots: { lotId: string | null; net: number; cost: number }[] }
 /** বিল ধরে নিট বিক্রি (VAT ও ফেরত বাদ) ও ওই মালের আসল খরচ। খরচ = লটের মোট খরচ × গেছে ÷ লটের ভালো পিস। */
 export async function salesWithCost(x: Pick<Ctx, "db">, book: CostBook, from: string, to: string): Promise<Sale[]> {
   const inv = await x.db.invoice.findMany({ where: { status: { not: "cancelled" }, date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { no: "asc" }] }), back = await x.db.salesReturn.findMany({ where: { date: { gte: from, lte: to } } });
   const src = new Map(inv.map((i) => [i.id, i])); for (const i of await x.db.invoice.findMany({ where: { id: { in: back.map((b) => b.invoiceId).filter((id) => !src.has(id)) } } })) src.set(i.id, i);
   const refs = [...inv.map((i) => i.deliveryId ?? i.id), ...back.map((b) => b.id)], moves = Map.groupBy(await x.db.finishedMove.findMany({ where: { refId: { in: refs }, kind: { in: ["delivery", "return"] } } }), (m) => m.refId!);
   const make = (id: string, i: (typeof inv)[number], date: string, sign: number, net: number, lines: SaleLine[]): Sale => {
-    let cost = 0, unknownM = 0, estimated = false; const per = new Map<string, number>();
-    for (const m of moves.get(id) ?? []) { const c = m.lotId ? book.lots.get(m.lotId) : null, q = -Number(m.qtyM); if (!c?.goodM) { unknownM += q; continue; } if (c.estimated) estimated = true; const a = mulDiv(c.total, q, c.goodM); cost += a; per.set(m.productId, (per.get(m.productId) ?? 0) + a); }
+    let cost = 0, unknownM = 0, estimated = false; const per = new Map<string, number>(), out: { lotId: string | null; key: string; qtyM: number; cost: number }[] = [], worth = Map.groupBy(lines, sameKey);
+    for (const m of moves.get(id) ?? []) { const c = m.lotId ? book.lots.get(m.lotId) : null, q = -Number(m.qtyM); const row = { lotId: m.lotId, key: sameKey(m), qtyM: Math.abs(q), cost: 0 }; out.push(row); if (!c?.goodM) { unknownM += q; continue; } if (c.estimated) estimated = true; const a = mulDiv(c.total, q, c.goodM); cost += a; row.cost = a; per.set(m.productId, (per.get(m.productId) ?? 0) + a); }
     const parts = allocate(net, lines.map((l, k) => ({ code: String(k).padStart(4, "0"), weight: lineSum(l) }))), by = new Map<string, { productId: string; qtyM: number; net: number; cost: number }>();
     lines.forEach((l, k) => { const r = by.get(l.productId) ?? { productId: l.productId, qtyM: 0, net: 0, cost: per.get(l.productId) ?? 0 }; r.qtyM += sign * l.qtyM; r.net += parts[k]!; by.set(l.productId, r); });
-    return { id: i.id, no: i.no, date, partyId: i.partyId, orderId: i.orderId, deliveryId: i.deliveryId, net, cost, unknownM, estimated, lines: [...by.values()] };
+    // প্রতি লটের বিক্রি: পরিমাণ × ওই মালের গড় দাম অনুপাতে, যোগফল ঠিক নিট বিক্রি
+    const share = allocate(net, out.map((o, k) => { const g = worth.get(o.key) ?? [], n = g.reduce((s, l) => s + l.qtyM, 0); return { code: String(k).padStart(4, "0"), weight: n ? mulDiv(g.reduce((s, l) => s + lineSum(l), 0), o.qtyM, n) : 0 }; }));
+    return { lots: out.length ? out.map((o, k) => ({ lotId: o.lotId, net: share[k]!, cost: o.cost })) : [{ lotId: null, net, cost: 0 }], id: i.id, no: i.no, date, partyId: i.partyId, orderId: i.orderId, deliveryId: i.deliveryId, net, cost, unknownM, estimated, lines: [...by.values()] };
   };
   return [...inv.map((i) => make(i.deliveryId ?? i.id, i, i.date, 1, Number(i.total) - Number(i.vat), i.lines as unknown as SaleLine[])), ...back.map((b) => make(b.id, src.get(b.invoiceId)!, b.date, -1, -(Number(b.amount) - Number(b.vat)), b.lines as unknown as SaleLine[]))];
 }

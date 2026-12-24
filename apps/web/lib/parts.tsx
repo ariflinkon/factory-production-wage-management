@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import { ChevronRight, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { Button, Dialog, Field, Input, n, NumberInput, qtyText, Select, t, toast } from "@k/ui";
 import { call, fail, openFile } from "./api";
-import { useCan, useGet } from "./hooks";
+import { useCan, useGet, useMe } from "./hooks";
+import { moduleOn } from "./nav";
 import { Chooser } from "./page";
 /** ক্রেতা, সাপ্লায়ার বা বাইরের কারিগর বাছা; না থাকলে এখান থেকেই যোগ */
 export function PartyField({ kind, label, value, onChange, optional }: { kind: "buyer" | "supplier" | "contractor"; label: string; value: string | null; onChange: (id: string | null) => void; optional?: string }) {
@@ -16,6 +17,12 @@ export function AccountField({ value, onChange, label }: { value: string | null;
   const can = useCan(), q = useGet<any[]>(can("cash.read") || can("wage.pay") ? "/api/accounts" : null);
   if (!q.data || q.data.length < 2) return null;
   return <Field label={label ?? t("কোথা থেকে বা কোথায়", "Account")}><Select value={value ?? q.data[0].id} onChange={(e) => onChange(e.target.value)}>{q.data.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></Field>;
+}
+/** ইউনিট বাছা; একাধিক ইউনিট চালু না থাকলে কিছুই দেখায় না */
+export function UnitField({ value, onChange, label }: { value: string | null; onChange: (id: string | null) => void; label?: string }) {
+  const { me } = useMe(), q = useGet<any[]>(moduleOn(me, "units") ? "/api/units" : null);
+  if (!q.data?.length) return null;
+  return <Field label={label ?? t("ইউনিট", "Unit")}><Select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}><option value="">{t("বাছা নেই", "None")}</option>{q.data.filter((u) => u.active || u.id === value).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>;
 }
 /** চাপ দিলে তালিকা খোলে, খোঁজা যায়: অনেক শ্রমিক, লট বা মালের জন্য */
 export function PickField<T extends { id: string }>({ label, list, value, onChange, name, sub, empty, clear }: { label: string; list: T[] | undefined; value: string | null; onChange: (v: T | null) => void; name: (v: T) => string; sub?: (v: T) => ReactNode; empty?: string; clear?: string }) {

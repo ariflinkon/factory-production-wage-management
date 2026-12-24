@@ -10,12 +10,17 @@ const { FakeHub } = await import("../apps/api/test/fake-hub.ts"), hub = new Fake
 const { db: data } = await import("../apps/api/src/lib/db.ts"), { createFactory } = await import("../apps/api/src/lib/setup.ts"), { ticket } = await import("../apps/api/src/lib/session.ts");
 hub.users.set(1, { id: 1, name: "অ্যাডমিন", admin: true, access: null });
 hub.start(4998);
+const { FakeAi } = await import("../apps/api/test/fake-ai.ts"), ai = new FakeAi(), { savePlatformSetting } = await import("../apps/api/src/lib/platform.ts"); await ai.start(4997);
+Object.assign(process.env, { AI_API_KEY: "test", AI_BASE_URL: "http://localhost:4997" });
+// পাঠানো তালিকা থেকেই কোড খুঁজে উত্তর দেয়, যেমন আসলটি দেবে
+ai.answer = (q) => { const text = q.messages[0].content.at(-1).text as string, code = /^(\S+): রহিমা$/m.exec(text)?.[1] ?? "", step = /^ {2}(P\d+S\d+): কাটিং$/m.exec(text)?.[1] ?? ""; const row = { product: step.split("S")[0], step, size: "", reject: "0", repair: "0" }; return { body: { unread: "", rows: [{ ...row, read: "রহিমা কাটিং ৩০", worker: code, good: "30", sure: true }, { ...row, read: "অস্পষ্ট নাম ১৫", worker: "", good: "15", sure: false }] } }; };
 await import("../apps/api/src/main.ts");
 const { applyAccess } = await import("../apps/api/src/lib/geckox.ts");
 let next = 100;
 const app = join(root, "apps/web/.next-app"), TYPE: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".webp": "image/webp" };
 createServer(async (q, r) => {
   const url = new URL(q.url!, "http://x");
+  if (url.pathname === "/__ai") { await savePlatformSetting("ai", { on: url.searchParams.get("on") === "1" }, "test"); r.writeHead(200); return r.end("{}"); }
   // টেস্টের জন্য নতুন মালিক: আসলটিতে GeckoX থেকে কেনার পর তৈরি হয়
   if (url.pathname === "/__owner") {
     const id = ++next, pack = url.searchParams.get("pack") ?? "both";

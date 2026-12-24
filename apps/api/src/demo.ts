@@ -31,13 +31,14 @@ export async function buildDemo(kind: string): Promise<string> {
   const owner = await db.platform.ownerAccount.upsert({ where: { externalId: "demo-" + kind }, create: { externalId: "demo-" + kind, name: p.owner }, update: { name: p.owner } });
   const f = await createFactory({ ownerExternalId: `demo-${kind}#${uuid()}`, owner, name: p.name, kind, isDemo: false });
   // তৈরি শেষ না হওয়া পর্যন্ত ডেমোর তালিকায় আসে না
-  await db.platform.factory.update({ where: { id: f.id }, data: { createdAt: new Date(Date.now() - 60 * 86_400_000), setupStep: 9, mode: "full", modules: MODULES } });
+  await db.platform.factory.update({ where: { id: f.id }, data: { createdAt: new Date(Date.now() - 60 * 86_400_000), setupStep: 9, mode: "full", modules: kind === "sewing" ? [...MODULES, "units"] : MODULES } });
   await db.platform.subscription.create({ data: { factoryId: f.id, source: "manual", package: "both", trial: false, workerLimit: 150, startsAt: new Date(Date.now() - 60 * 86_400_000), endsAt: new Date(Date.now() + 3650 * 86_400_000) } });
   const m = await db.tenant(f.id, (tx) => tx.member.findFirstOrThrow({ where: { role: "owner" } }));
   const s = await newSession({ factoryId: f.id, memberId: m.id, client: "web", days: 1 });
   const go = async (method: string, path: string, body?: unknown) => { const x = await api.request(path, { method, headers: { "Content-Type": "application/json", cookie: `ks=${s.token}`, "x-k": "1" }, body: body === undefined ? undefined : JSON.stringify(body) }), j = await x.json(); if (x.status !== 200) throw new Error(`${method} ${path} ${x.status} ${JSON.stringify(j).slice(0, 400)}`); return j as any; };
   const start = addDays(today, -40), first = weekStartOf(addDays(today, -30), 6);
-  const teams: string[] = []; for (const name of p.teams) teams.push((await go("POST", "/api/teams", { name })).id as string);
+  const units: string[] = []; if (kind === "sewing") for (const name of ["মিরপুর কারখানা", "সাভার শাখা"]) units.push((await go("POST", "/api/units", { name })).id as string);
+  const teams: string[] = []; for (const [i, name] of p.teams.entries()) teams.push((await go("POST", "/api/teams", { name, unitId: units[i] })).id as string);
   await db.tenant(f.id, async (tx) => { for (const [role, name] of MEMBERS) await tx.member.create({ data: { name, role, teamIds: role === "supervisor" ? [teams[0]] : [] } as any }); });
   const products = await go("GET", "/api/products"), steps = await go("GET", "/api/steps"), step = (n: string) => steps.find((x: any) => x.name === n).id as string;
   for (const [pn, rs] of Object.entries(p.rates)) for (const [sn, v] of Object.entries(rs)) await go("POST", "/api/rates", { productId: products.find((x: any) => x.name === pn).id, stepId: step(sn), from: addDays(start, -200), rateE4: rate4(v) });
@@ -45,10 +46,10 @@ export async function buildDemo(kind: string): Promise<string> {
   await db.tenant(f.id, async (tx) => { await tx.product.updateMany({ data: { isSample: false } }); await tx.step.updateMany({ data: { isSample: false } }); });
   const list: { id: string; name: string; step: string; team: number; perDay: number; type: string }[] = [];
   for (const [i, [name, st, team, perDay, type = "piece", tk = 0, gender = "m"]] of p.people.entries()) {
-    const monthly = type === "monthly" || type === "mixed", w = await go("POST", "/api/workers", { name, designation: st ? st + " কর্মী" : type === "monthly" ? "ফ্লোর ইনচার্জ" : "হেলপার", teamId: teams[team], shiftId: shift, gender, joinDate: addDays(start, -rnd(60, 1600)), birthDate: addDays(today, -rnd(25, 48) * 365), wageType: type, payCycle: type === "monthly" ? "monthly" : "weekly", consent: true, confirm: ["DUPLICATE", "MINIMUM"], ...(tk ? { wage: monthly ? { basic: taka(Math.round(tk * 0.6)), houseRent: taka(Math.round(tk * 0.3)), medical: taka(tk - Math.round(tk * 0.6) - Math.round(tk * 0.3)) } : { dailyRate: taka(tk) } } : {}), ...(i === 2 ? { oldAdvance: { amount: taka(3000), instalment: taka(500), date: first } } : {}) });
+    const monthly = type === "monthly" || type === "mixed", w = await go("POST", "/api/workers", { name, designation: st ? st + " কর্মী" : type === "monthly" ? "ফ্লোর ইনচার্জ" : "হেলপার", teamId: teams[team], unitId: units[team], shiftId: shift, gender, joinDate: addDays(start, -rnd(60, 1600)), birthDate: addDays(today, -rnd(25, 48) * 365), wageType: type, payCycle: type === "monthly" ? "monthly" : "weekly", consent: true, confirm: ["DUPLICATE", "MINIMUM"], ...(tk ? { wage: monthly ? { basic: taka(Math.round(tk * 0.6)), houseRent: taka(Math.round(tk * 0.3)), medical: taka(tk - Math.round(tk * 0.6) - Math.round(tk * 0.3)) } : { dailyRate: taka(tk) } } : {}), ...(i === 2 ? { oldAdvance: { amount: taka(3000), instalment: taka(500), date: first } } : {}) });
     list.push({ id: w.id, name, step: st, team, perDay, type });
   }
-  const names = Object.keys(p.rates), made = (n: string) => products.find((x: any) => x.name === n), sorted = steps.map((x: any) => x.name as string), maker = new Maker({ id: f.id, kind, today, first, api: go, rnd, products, step });
+  const names = Object.keys(p.rates), made = (n: string) => products.find((x: any) => x.name === n), sorted = steps.map((x: any) => x.name as string), maker = new Maker({ id: f.id, kind, today, first, api: go, rnd, products, step, units });
   await maker.setup();
   for (let d = first; d <= today; d = addDays(d, 1)) {
     if (weekday(d) === 5) continue;

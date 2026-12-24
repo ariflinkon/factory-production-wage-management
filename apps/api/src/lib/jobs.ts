@@ -24,7 +24,7 @@ export async function reconcile(): Promise<{ factoryId: string; wrong: number }[
 }
 /** মালিকের দিনের সামারি, মজুরির শেষ তারিখ ও প্যাকেজের মেয়াদ */
 export async function daily() {
-  const today = dhaka(Date.now()).date;
+  const today = dhaka(Date.now()).date, { floor } = await import("../routes/tv.ts");
   await each(async function daily(id) {
     const sub = await db.platform.subscription.findUnique({ where: { factoryId: id } });
     await db.tenant(id, async (tx) => {
@@ -33,7 +33,8 @@ export async function daily() {
       const w = await tx.workEntry.aggregate({ where: { date: today, status: { notIn: ["review", "returned", "corrected"] } }, _sum: { goodM: true, rejectM: true }, _count: true });
       const present = await tx.attendance.count({ where: { date: today, status: { in: ["present", "half"] } } });
       const self = await tx.workEntry.findMany({ where: { date: today, status: "approved", source: { in: ["app", "qr", "grid"] } }, select: { byName: true } });
-      if (present || w._count) await notify(x, ["owner"], "summary", "আজকের সামারি", `উপস্থিত ${bn(present)} জন, ভালো পিস ${bn(Number(w._sum.goodM ?? 0) / 1000)}, বাতিল ${bn(Number(w._sum.rejectM ?? 0) / 1000)}। কাজ লিখেছেন: ${[...new Set(self.map((s) => s.byName))].join(", ") || "কেউ না"}।`, "/");
+      const f = await tx.factory.findUniqueOrThrow({ where: { id }, select: { mode: true, modules: true } }), stuck = f.mode === "full" && (f.modules as string[]).includes("production") ? (await floor(x, today, null)).stuck.length : 0;
+      if (present || w._count) await notify(x, ["owner"], "summary", "আজকের সামারি", `উপস্থিত ${bn(present)} জন, ভালো পিস ${bn(Number(w._sum.goodM ?? 0) / 1000)}, বাতিল ${bn(Number(w._sum.rejectM ?? 0) / 1000)}। কাজ লিখেছেন: ${[...new Set(self.map((s) => s.byName))].join(", ") || "কেউ না"}।${stuck ? ` আটকে থাকা লট ${bn(stuck)}টি।` : ""}`, "/");
       for (const r of await tx.wageRun.findMany({ where: { status: { in: ["draft", "checked", "approved", "part_paid"] }, payBy: { lte: addDays(today, 2) } } })) await notify(x, ["owner", "accountant"], "wage", "মজুরি দেওয়ার শেষ তারিখ কাছে", `${r.name}: শেষ তারিখ ${bn(r.payBy!.split("-").reverse().join("/"))}`, `/wages/run?id=${r.id}`);
       for (const c of await tx.cheque.findMany({ where: { status: "pending", date: { in: [today, addDays(today, 1)] } } })) await notify(x, ["owner", "accountant"], "cash", "চেকের তারিখ", `${c.bank} ${c.no}: ${formatTaka(Number(c.amount))}`, "/cash");
       if (sub) {
@@ -55,6 +56,7 @@ export async function cleanup() {
   await db.platform.rateLimit.deleteMany({ where: { resetAt: { lt: now } } });
   await db.platform.loginTicket.deleteMany({ where: { expiresAt: { lt: now } } });
   await db.platform.session.deleteMany({ where: { expiresAt: { lt: old } } });
+  await each(async function drafts(id) { await db.tenant(id, (tx) => tx.aiDraft.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } })); });
   await db.platform.siteEvent.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } });
   for (const f of await db.platform.factory.findMany({ where: { purgeAt: { lt: now } } })) {
     await db.platform.$executeRaw`SELECT purge_factory(${f.id}::uuid)`;

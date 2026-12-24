@@ -17,7 +17,7 @@ export const MODULES: { key: string; label: () => string; about: () => string; f
   { key: "units", label: () => t("একাধিক ইউনিট", "Several units"), about: () => t("ইউনিট, বদলি ও ইউনিটের হিসাব", "Units, transfers and results by unit"), feature: "units" },
 ];
 /** বানানো শেষ এমন অংশ; মেনু ও সেটিংস শুধু এগুলোই দেখায় */
-export const READY = new Set<string>(["orders", "production", "stock", "sub", "quality", "machines", "costing", "sales", "cash"]);
+export const READY = new Set<string>(["orders", "production", "stock", "sub", "quality", "machines", "costing", "sales", "cash", "units", "ai"]);
 export const NAV: NavItem[] = [
   { href: "/", label: () => t("হোম", "Home"), icon: Home, group: "daily" },
   { href: "/attendance", label: () => t("হাজিরা", "Attendance"), icon: BookOpenCheck, perm: "attendance.read", group: "daily" },
@@ -45,7 +45,7 @@ export const NAV: NavItem[] = [
   { href: "/registers", label: () => t("রেজিস্টার", "Registers"), icon: FileText, perm: "wage.read", group: "manage" },
   { href: "/audit", label: () => t("কে কী বদলেছে", "Change log"), icon: FileClock, perm: "audit.read", group: "manage" },
   { href: "/tv-setup", label: () => t("ফ্লোরের TV", "Floor TV"), icon: Tv, perm: "settings.write", module: "production", group: "manage", only: "web" },
-  { href: "/ai", label: () => t("খাতার ছবি ও ভয়েস", "Photo and voice entry"), icon: Sparkles, perm: "work.write", module: "ai", group: "manage" },
+  { href: "/ai", label: () => t("খাতার ছবি ও ভয়েস", "Photo and voice entry"), icon: Sparkles, perm: "work.write", module: "ai", group: "daily" },
   { href: "/package", label: () => t("প্যাকেজ", "Package"), icon: ShieldCheck, perm: "settings.write", group: "manage", only: "web" },
   { href: "/settings", label: () => t("সেটিংস", "Settings"), icon: Settings, perm: "settings.write", group: "manage" },
 ];

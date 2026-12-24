@@ -1,3 +1,4 @@
+import { moveUnit } from "../lib/units.ts";
 import { z } from "zod";
 import { ageOn, addDays, addMonths, daysBetween, maskPhone, mfsNumber, mobile, nid, resignBenefit, workingDays, addWorkingDays, mulDiv } from "@k/core";
 import { bad, conflict, Fail, notFound, route, zDate, zId, zMoney, type Ctx } from "../lib/http.ts";
@@ -73,6 +74,7 @@ export async function saveWorker(x: Ctx, b: WorkerIn, id?: string, extra: object
   if (id && !old) throw notFound();
   const data: any = { ...d, ...extra, reviewFlags: k.flags, ...(k.N ? { nidEnc: seal(k.N), nidHash: k.nidHash } : {}), ...(k.M ? { mobileEnc: seal(k.M), mobileHash: k.mobileHash } : {}), ...(k.P ? { payNumberEnc: seal(k.P) } : {}), ...(emergency !== undefined ? { emergencyEnc: sealed(emergency && JSON.stringify(emergency)) } : {}), ...(guardian !== undefined ? { guardianEnc: sealed(guardian && JSON.stringify(guardian)) } : {}), ...(consent && !old?.consentAt ? { consentAt: new Date(), consentBy: x.me.memberId } : {}), ...(code ? { code } : {}) };
   if (!id && !code) { do data.code = String(await nextNo(x.db, "worker")).padStart(3, "0"); while (await x.db.worker.count({ where: { code: data.code } })); }
+  if (old?.unitId && d.unitId && d.unitId !== old.unitId) await moveUnit(x, old, d.unitId, x.today);
   const w = id ? await x.db.worker.update({ where: { id }, data }) : await x.db.worker.create({ data });
   if (photo) { const f = await saveFile(x.db, x.me.factoryId, decodeUpload(photo), "photo", w.id, x.me.memberId); await x.db.worker.update({ where: { id: w.id }, data: { photoFile: f.id } }); }
   if (fitnessCert) { const f = await saveFile(x.db, x.me.factoryId, decodeUpload(fitnessCert, { pdf: true }), "fitness", w.id, x.me.memberId); await x.db.worker.update({ where: { id: w.id }, data: { fitnessCertFile: f.id } }); }
