@@ -15,7 +15,7 @@ try {
   for (let i = 0; ; i++) { if (await fetch(`${WEB}/healthz`).then((r) => r.ok, () => false)) break; if (i > 60) throw new Error("সার্ভার চালু হয়নি"); await new Promise((ok) => setTimeout(ok, 1000)); }
   device = (await _android.devices())[0]!; console.log(`${device.model()}, Android ${adb("shell", "getprop", "ro.build.version.release").trim()}`);
   adb("install", "-r", process.argv[2]!); adb("reverse", "tcp:4100", "tcp:4100");
-  let p = await start(); await expect(p.getByText("কে কত কাজ করল, কত মজুরি পাবে")).toBeVisible({ timeout: 60_000 }); step("অ্যাপ খোলে, WebView " + (await p.evaluate(() => /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1])));
+  let p = await start(); await expect(p.getByRole("heading", { name: "কে কত কাজ করল, কত মজুরি পাবে" })).toBeVisible({ timeout: 60_000 }); step("অ্যাপ খোলে, WebView " + (await p.evaluate(() => /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1])));
 
   const verifier = randomBytes(48).toString("base64url"), o = await owner("mobile", createHash("sha256").update(verifier).digest("base64url"));
   expect(await plugin(p, "SecureStore", "set", { key: "verifier", value: verifier })).not.toHaveProperty("e"); expect(await plugin(p, "SecureStore", "get", { key: "verifier" })).toEqual({ v: { value: verifier } });
