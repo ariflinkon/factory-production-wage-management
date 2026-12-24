@@ -18,7 +18,7 @@ try {
   let p = await start(); await expect(p.getByText("কে কত কাজ করল, কত মজুরি পাবে")).toBeVisible({ timeout: 60_000 }); step("অ্যাপ খোলে, WebView " + (await p.evaluate(() => /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1])));
 
   const verifier = randomBytes(48).toString("base64url"), o = await owner("mobile", createHash("sha256").update(verifier).digest("base64url"));
-  expect(await plugin(p, "SecureStore", "set", { key: "verifier", value: verifier })).toEqual({ v: expect.anything() });
+  expect(await plugin(p, "SecureStore", "set", { key: "verifier", value: verifier })).not.toHaveProperty("e"); expect(await plugin(p, "SecureStore", "get", { key: "verifier" })).toEqual({ v: { value: verifier } });
   adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", `karkhana://auth?code=${o.code}`, PKG);
   await setup(p); step("karkhana:// লিংকে ফিরে মালিক ঢোকে, সেটআপ শেষ হয়");
   await btn(p, "সেটআপ শেষ").click(); await expect(p.getByText("আজকের ভালো পিস")).toBeVisible();
