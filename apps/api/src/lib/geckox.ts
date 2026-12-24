@@ -58,8 +58,12 @@ export async function applyAccess(factoryId: string, a: HubAccess | null): Promi
   const startsAt = new Date((a.starts_at ?? Math.floor(Date.now() / 1000)) * 1000), endsAt = new Date((a.ends_at ?? 0) * 1000);
   const termMonths = Math.max(1, Math.round((endsAt.getTime() - startsAt.getTime()) / (30.4 * 86_400_000)));
   const data = { source: "geckox", licenseId: a.license, package: r.pack, trial: a.trial, workerLimit: r.workers, features: r.features, startsAt, endsAt, termMonths, status: ["suspended", "revoked"].includes(a.status) ? "suspended" : "active" };
-  await db.platform.subscription.upsert({ where: { factoryId }, create: { factoryId, ...data }, update: data });
-  if (!old || old.package !== r.pack || old.trial !== a.trial || old.endsAt.getTime() !== endsAt.getTime()) {
+  const changed = !old || old.package !== r.pack || old.trial !== a.trial || old.workerLimit !== r.workers || old.endsAt.getTime() !== endsAt.getTime();
+  // কেনার মুহূর্তের দাম ধরে রাখা হয়; পরে ছক বদলালেও এই মেয়াদের বাড়ানোর হিসাব বদলায় না
+  const cell = changed && !a.trial ? await db.platform.priceRow.findFirst({ where: { active: true, package: r.pack, workersUpTo: r.workers ?? -1, termMonths } }) : null;
+  const paid = changed ? { price: cell?.price ?? 0n, priceId: cell?.id ?? null } : {};
+  await db.platform.subscription.upsert({ where: { factoryId }, create: { factoryId, ...data, ...paid }, update: { ...data, ...paid } });
+  if (changed) {
     const kind = !old ? "start" : old.trial && !a.trial ? "bought" : old.package !== r.pack ? "package" : "renewed";
     await db.platform.subscriptionEvent.create({ data: { factoryId, kind, fromPackage: old?.package, toPackage: r.pack, by: "geckox", detail: { license: a.license, trial: a.trial, endsAt } } });
   }

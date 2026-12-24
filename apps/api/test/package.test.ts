@@ -75,6 +75,16 @@ describe("প্যাকেজ, দাম ও সুপার অ্যাড�
     expect((await db.platform.subscription.findUniqueOrThrow({ where: { factoryId: f.id } })).package).toBe("both"); // ট্রায়ালে দুটোই
     await applyAccess(f.id, hub.access("cloud") as any);
     expect((await db.platform.subscription.findUniqueOrThrow({ where: { factoryId: f.id } })).package).toBe("cloud");
+  });
+  it("কেনার দিনের দাম ধরে রাখা হয়: পরে ছক বদলালেও বাড়ানোর অঙ্ক একই", async () => {
+    await ok(admin("PUT", "/prices", { rows: cells("500", "500", "800") }));
+    const f = await factory(); await db.platform.subscription.update({ where: { factoryId: f.id }, data: { source: "geckox" } });
+    await applyAccess(f.id, hub.access("mobile", { workers: 25, startDaysAgo: 15 }) as any);
+    const price = async () => Number((await db.platform.subscription.findUniqueOrThrow({ where: { factoryId: f.id } })).price);
+    expect(await price()).toBe(taka("500"));
+    await ok(admin("PUT", "/prices", { rows: cells("450", "450", "800") })); await applyAccess(f.id, hub.access("mobile", { workers: 25, startDaysAgo: 15 }) as any);
+    expect(await price()).toBe(taka("500"));
+    expect((await quote(f.id, { package: "both", workersUpTo: 25, termMonths: 1 }, ago(0))).pay).toBe(taka("150"));
     const g = await factory({ pack: "mobile" });
     expect((await g.owner("POST", "/api/account/delete", { name: "ভুল" })).status).toBe(422);
     await ok(g.owner("POST", "/api/account/delete", { name: "টেস্ট কারখানা" })); // "মোবাইল" প্যাকেজেও ওয়েব থেকে
