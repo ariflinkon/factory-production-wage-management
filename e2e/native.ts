@@ -9,7 +9,7 @@ const server = spawn("node", ["--import", "tsx", "e2e/server.ts"], { stdio: "inh
 const step = (s: string) => console.log("✓ " + s);
 const within = (file: string) => adb("shell", "run-as", PKG, "sh", "-c", `'${file}'`);
 let device: AndroidDevice;
-const start = async (): Promise<Page> => { adb("shell", "am", "start", "-n", `${PKG}/app.karkhana.mojuri.MainActivity`); const p = await (await device.webView({ pkg: PKG }, { timeout: 60_000 })).page(); p.setDefaultTimeout(30_000); return p; };
+const start = async (): Promise<Page> => { adb("shell", "am", "start", "-n", `${PKG}/app.karkhana.mojuri.MainActivity`); const p = await (await device.webView({ pkg: PKG }, { timeout: 60_000 })).page(); p.setDefaultTimeout(30_000); p.on("console", (m) => { if (m.type() === "error") console.log("  পাতার ত্রুটি:", m.text().slice(0, 300)); }); p.on("pageerror", (e) => console.log("  পাতার ত্রুটি:", e.message.slice(0, 300))); return p; };
 const plugin = (p: Page, name: string, method: string, arg: object = {}) => p.evaluate(([n, m, a]) => (window as any).Capacitor.nativePromise(n, m, a).then((v: any) => ({ v }), (e: any) => ({ e: e.code ?? e.message })), [name, method, arg] as const);
 try {
   for (let i = 0; ; i++) { if (await fetch(`${WEB}/healthz`).then((r) => r.ok, () => false)) break; if (i > 60) throw new Error("সার্ভার চালু হয়নি"); await new Promise((ok) => setTimeout(ok, 1000)); }
@@ -21,6 +21,7 @@ try {
   expect(await plugin(p, "SecureStore", "set", { key: "verifier", value: verifier })).not.toHaveProperty("e"); expect(await plugin(p, "SecureStore", "get", { key: "verifier" })).toEqual({ v: { value: verifier } });
   adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", `karkhana://auth?code=${o.code}`, PKG);
   await setup(p, 60_000); step("karkhana:// লিংকে ফিরে মালিক ঢোকে, সেটআপ শেষ হয়");
+  const kept = await plugin(p, "CapacitorSQLite", "query", { database: "karkhana", readonly: false, statement: "SELECT k FROM kv", values: [] }); console.log("  ফোনের database:", JSON.stringify(kept)); expect(JSON.stringify(kept)).toContain('"me"');
   await btn(p, "সেটআপ শেষ").click(); await expect(p.getByText("আজকের ভালো পিস")).toBeVisible({ timeout: 60_000 });
 
   const token = ((await plugin(p, "SecureStore", "get", { key: "token" })) as any).v.value as string; expect(token.length).toBeGreaterThan(20);

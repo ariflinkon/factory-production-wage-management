@@ -20,7 +20,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   useLang();
   const [me, set] = useState<Me | null>(null), [err, setErr] = useState<ApiError | null>(null), [min, setMin] = useState(false);
   const load = useCallback(async () => {
-    try { const m = await get<Me>("/api/me"); set(m); setErr(null); applyBrand(m.brand); await store().keep("me", m); }
+    try { const m = await get<Me>("/api/me"); set(m); setErr(null); applyBrand(m.brand); void store().keep("me", m).catch((e) => console.error("keep", e?.message)); }
     catch (e) {
       if (!(e instanceof ApiError)) throw e;
       if (offline(e)) { const m = await store().kept<Me>("me"); if (m) return set(m); }
