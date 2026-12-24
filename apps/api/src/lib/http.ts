@@ -14,7 +14,7 @@ export const notFound = (bn = "এটি পাওয়া যায়নি�
 export const bad = (bn: string, en: string, code = "INVALID", data?: unknown) => new Fail(422, code, bn, en, data);
 export const conflict = (bn: string, en: string, code = "CONFLICT", data?: unknown) => new Fail(409, code, bn, en, data);
 
-export interface Me { sessionId: string; factoryId: string; memberId: string; name: string; role: Role; opt: Options; teamIds: string[]; workerId: string | null; client: ClientKind; deviceId: string | null; support: boolean }
+export interface Me { sessionId: string; factoryId: string; memberId: string; name: string; role: Role; opt: Options; teamIds: string[]; workerId: string | null; client: ClientKind; deviceId: string | null; support: boolean; demo?: boolean }
 export interface Ctx<B = any, Q = any> {
   db: Tx; me: Me; body: B; q: Q; p: Record<string, string>; c: Context; now: number; today: string; features: string[];
   can(perm: Perm): boolean; need(perm: Perm): void; scope(perm: Perm): "all" | "team" | null;
@@ -104,7 +104,7 @@ export async function loadMe(c: Context, anyClient = false): Promise<{ me: Me; s
   }
   const m = await db.tenant(s.factoryId, (tx) => tx.member.findUnique({ where: { id: s.memberId! } }));
   if (!m || !m.active) throw new Fail(401, "MEMBER_OFF", "আপনার প্রবেশ বন্ধ করা হয়েছে।", "Your access has been turned off.", { wipe: true });
-  return { sub, me: { sessionId: s.id, factoryId: s.factoryId, memberId: m.id, name: m.name, role: m.role as Role, opt, teamIds: m.teamIds as string[], workerId: m.workerId, client, deviceId: s.deviceId, support: false } };
+  return { sub, me: { sessionId: s.id, factoryId: s.factoryId, memberId: m.id, name: m.name, role: m.role as Role, opt, teamIds: m.teamIds as string[], workerId: m.workerId, client, deviceId: s.deviceId, support: false, demo: s.kind === "demo" } };
 }
 
 export function makeCtx(tx: Tx, me: Me, c: Context, features: string[], over: Partial<Ctx> = {}): Ctx {
@@ -119,6 +119,8 @@ export function makeCtx(tx: Tx, me: Me, c: Context, features: string[], over: Pa
     ...over,
   };
 }
+/** সবার জন্য খোলা ডেমোতে বাইরে যায়, ফাইল নেয় বা প্রবেশ বদলায় এমন কাজ বন্ধ */
+const DEMO_NO = /^\/api\/(staff|devices|sessions|share|import|account|support-access|messages|export|settings|package|tv)|\/(link|documents|erase)$/;
 const J = (v: unknown) => JSON.parse(JSON.stringify(v ?? { ok: true }));
 
 export function route<B = any, Q = any>(method: Method, path: string, o: Opts<B, Q>, run: (x: Ctx<B, Q>) => Promise<unknown>) {
@@ -126,6 +128,7 @@ export function route<B = any, Q = any>(method: Method, path: string, o: Opts<B,
     const { me, sub } = await loadMe(c, o.anyClient);
     const write = method !== "get";
     if (write && me.support) throw new Fail(403, "VIEW_ONLY", "সাপোর্ট শুধু দেখতে পারে।", "Support can only view.");
+    if (me.demo && DEMO_NO.test(path) && (write || path.includes("export"))) throw new Fail(403, "DEMO", "ডেমোতে এটি বন্ধ। নিজের কারখানায় সবই চলবে।", "This is off in the demo. It works in your own factory.");
     if (write && !o.readonlyOk && sub.state === "readonly") throw new Fail(402, "PACKAGE_ENDED", me.client === "app" ? "প্যাকেজের মেয়াদ শেষ। পুরোনো হিসাব দেখা যাবে, নতুন লেখা বন্ধ।" : "প্যাকেজের মেয়াদ শেষ। পুরোনো হিসাব দেখা ও নামানো যাবে; নতুন লিখতে নবায়ন করুন।", "Your package has ended. You can view and export; renew to add new entries.");
     if (o.feature && !hasFeature(sub.features, o.feature)) throw new Fail(403, "NOT_IN_PLAN", "এই সুবিধা আপনার প্যাকেজে নেই।", "This is not part of your package.");
     const body = write && o.body ? parse(o.body, await readJson(c)) : ({} as B);

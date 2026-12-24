@@ -154,6 +154,8 @@ export async function payList(x: Ctx, runId: string, method: string) {
 }
 route("get", "/api/runs/:id/pay-list", { perm: "wage.pay", q: z.object({ method: z.string() }) }, async (x) => { const l = await payList(x, x.p.id!, x.q.method); return { ...l, notes: x.q.method === "cash" ? notesNeeded(l.ok.map((r) => r.amount)) : [] }; });
 
+route("get", "/api/accounts", { perm: ["cash.read", "wage.pay"] }, (x) => x.db.account.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, kind: true } }));
+
 /** ---------- অগ্রিম ও ঋণ ---------- */
 async function wageLimit(x: Ctx, workerId: string) {
   const { law } = await settingsOf(x.db, x.me.factoryId);

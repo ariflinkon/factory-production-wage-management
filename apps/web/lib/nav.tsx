@@ -16,6 +16,8 @@ export const MODULES: { key: string; label: () => string; about: () => string; f
   { key: "cash", label: () => t("ক্যাশ ও খরচ", "Cash and expenses"), about: () => t("ক্যাশ, ব্যাংক, চেক ও দৈনিক মেলানো", "Cash, bank, cheques and daily count"), feature: "costing" },
   { key: "units", label: () => t("একাধিক ইউনিট", "Several units"), about: () => t("ইউনিট, বদলি ও ইউনিটের হিসাব", "Units, transfers and results by unit"), feature: "units" },
 ];
+/** বানানো শেষ এমন অংশ; মেনু ও সেটিংস শুধু এগুলোই দেখায় */
+export const READY = new Set<string>([]);
 export const NAV: NavItem[] = [
   { href: "/", label: () => t("হোম", "Home"), icon: Home, group: "daily" },
   { href: "/attendance", label: () => t("হাজিরা", "Attendance"), icon: BookOpenCheck, perm: "attendance.read", group: "daily" },
@@ -35,7 +37,7 @@ export const NAV: NavItem[] = [
   { href: "/quotes", label: () => t("দাম হিসাব", "Price quote"), icon: Tags, perm: "profit.read", module: "costing", group: "money" },
   { href: "/sales", label: () => t("বিক্রি ও বকেয়া", "Sales and dues"), icon: Package, perm: "sales.read", module: "sales", group: "money" },
   { href: "/cash", label: () => t("ক্যাশ ও খরচ", "Cash and expenses"), icon: Wallet, perm: "cash.read", module: "cash", group: "money" },
-  { href: "/reports", label: () => t("রিপোর্ট", "Reports"), icon: BarChart3, perm: "wage.read", group: "money" },
+  // { href: "/reports", label: () => t("রিপোর্ট", "Reports"), icon: BarChart3, perm: "wage.read", group: "money" },
   { href: "/rates", label: () => t("রেট কার্ড", "Rate card"), icon: Coins, perm: "rate.read", group: "manage" },
   { href: "/products", label: () => t("পণ্য ও ধাপ", "Products and steps"), icon: Ruler, perm: "production.write", group: "manage" },
   { href: "/units", label: () => t("ইউনিট", "Units"), icon: Building2, perm: "settings.write", module: "units", group: "manage" },
@@ -48,6 +50,6 @@ export const NAV: NavItem[] = [
   { href: "/settings", label: () => t("সেটিংস", "Settings"), icon: Settings, perm: "settings.write", group: "manage" },
 ];
 export const GROUPS = { daily: () => t("প্রতিদিন", "Every day"), make: () => t("উৎপাদন", "Production"), money: () => t("টাকা", "Money"), manage: () => t("সাজানো", "Setup") };
-export const moduleOn = (m: Me, k: string) => (k === "ai" ? !!m.ai : m.factory.mode === "full" && m.factory.modules.includes(k) && (() => { const f = MODULES.find((x) => x.key === k)?.feature; return !f || m.package.features.includes(f); })());
+export const moduleOn = (m: Me, k: string) => (!READY.has(k) ? false : k === "ai" ? !!m.ai : m.factory.mode === "full" && m.factory.modules.includes(k) && (() => { const f = MODULES.find((x) => x.key === k)?.feature; return !f || m.package.features.includes(f); })());
 export const allowed = (m: Me, i: NavItem) => (!i.perm || [i.perm].flat().some((p) => m.me.perms.includes(p))) && (!i.module || moduleOn(m, i.module)) && (!i.only || i.only === m.me.client);
 export { Factory, HardHat };
