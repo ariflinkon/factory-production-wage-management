@@ -1,0 +1,24 @@
+"use client";
+import { t, type Tone } from "@k/ui";
+/** এক জিনিসের এক নাম, সব পাতায় একই */
+type W = Record<string, () => [string, Tone?]>;
+const w = (b: string, e: string, tone?: Tone) => (): [string, Tone?] => [t(b, e), tone];
+export const WORK: W = { submitted: w("জমা", "Submitted", "wait"), approved: w("অনুমোদিত", "Approved", "done"), in_wage: w("মজুরিতে যুক্ত", "In wages", "run"), locked: w("লক", "Locked"), review: w("যাচাই দরকার", "Needs review", "bad"), returned: w("ফেরত", "Returned", "bad"), corrected: w("সংশোধিত", "Corrected") };
+export const WAGE: W = { draft: w("খসড়া", "Draft", "wait"), checked: w("যাচাই হয়েছে", "Checked", "run"), approved: w("অনুমোদিত", "Approved", "run"), part_paid: w("আংশিক দেওয়া", "Part paid", "wait"), paid: w("পুরো দেওয়া", "Paid", "done"), locked: w("লক", "Locked"), cancelled: w("বাতিল", "Cancelled", "bad") };
+export const ATT: W = { present: w("উপস্থিত", "Present", "done"), half: w("আধা দিন", "Half day", "wait"), absent: w("অনুপস্থিত", "Absent", "bad"), leave: w("ছুটি", "Leave", "run"), holiday: w("বন্ধ", "Holiday") };
+export const ROLE: W = { owner: w("মালিক", "Owner"), manager: w("ম্যানেজার", "Manager"), supervisor: w("সুপারভাইজার", "Supervisor"), accountant: w("হিসাবরক্ষক", "Accountant"), storekeeper: w("স্টোরকিপার", "Storekeeper") };
+export const TYPE: W = { piece: w("পিস রেট", "Piece rate"), daily: w("দৈনিক", "Daily"), hourly: w("ঘণ্টা", "Hourly"), monthly: w("মাসিক", "Monthly"), mixed: w("মাসিক + পিস", "Monthly + piece") };
+export const CYCLE: W = { weekly: w("সাপ্তাহিক", "Weekly"), half: w("১৫ দিন", "Half-monthly"), monthly: w("মাসিক", "Monthly") };
+export const PAY: W = { cash: w("নগদ টাকা", "Cash"), bkash: w("বিকাশ", "bKash"), nagad: w("নগদ (MFS)", "Nagad"), rocket: w("রকেট", "Rocket"), bank: w("ব্যাংক", "Bank") };
+export const KIND: W = { permanent: w("স্থায়ী", "Permanent"), probation: w("শিক্ষানবিশ", "Probation"), temporary: w("অস্থায়ী", "Temporary"), seasonal: w("মৌসুমি", "Seasonal"), substitute: w("বদলি", "Substitute"), home: w("বাসায় বসে কারিগর", "Home worker") };
+export const LEAVE: W = { casual: w("নৈমিত্তিক", "Casual"), sick: w("অসুস্থতা", "Sick"), annual: w("বার্ষিক", "Annual"), maternity: w("প্রসূতি", "Maternity"), unpaid: w("বিনা বেতনে", "Unpaid") };
+export const LOAN: W = { asked: w("অনুমোদন বাকি", "Waiting", "wait"), active: w("চলছে", "Active", "run"), refused: w("না বলা হয়েছে", "Refused", "bad"), cancelled: w("বাতিল", "Cancelled") };
+export const LOT: W = { created: w("তৈরি", "Created"), running: w("চলছে", "Running", "run"), paused: w("থেমে আছে", "Paused", "bad"), done: w("সম্পন্ন", "Done", "done") };
+export const ORDER: W = { quotation: w("কোটেশন", "Quotation"), confirmed: w("নিশ্চিত", "Confirmed", "run"), production: w("উৎপাদনে", "In production", "run"), part_delivered: w("আংশিক ডেলিভারি", "Part delivered", "wait"), done: w("সম্পন্ন", "Done", "done"), cancelled: w("বাতিল", "Cancelled", "bad") };
+export const FAULT: W = { worker: w("কাজের ভুল", "Workmanship"), material: w("মালের দোষ", "Material"), machine: w("মেশিনের দোষ", "Machine"), other: w("অন্য", "Other") };
+export const PACK: W = { mobile: w("মোবাইল", "Mobile"), cloud: w("ক্লাউড", "Cloud"), both: w("মোবাইল + ক্লাউড", "Mobile + Cloud") };
+export const WARN: W = { no_wage: w("বেতন বসানো নেই", "No wage set"), no_basic: w("মূল মজুরি নেই, ওভারটাইম ধরা যায়নি", "No basic wage, overtime not counted"), cut_postponed: w("কর্তনের কিছু পরের মেয়াদে", "Part of a cut moved on"), instalment_limited: w("কিস্তি ১/৩ সীমায় আটকেছে", "Instalment limited"), carry: w("কিছু বিয়োগ পরের মেয়াদে যাবে", "Carried forward"), changed: w("গতবারের চেয়ে অনেক আলাদা", "Very different from last time"), below_minimum: w("ন্যূনতম মজুরির কম", "Below minimum wage") };
+export const REVIEW: W = { BUNDLE_TWICE: w("একই বান্ডিল ও ধাপ দুবার", "Same bundle twice"), OVER_PREVIOUS: w("আগের ধাপের ভালো পিসের বেশি", "More than the previous step"), OVER_REPAIR: w("মেরামতের পিসের চেয়ে বেশি", "More than waiting for repair"), ATTENDANCE: w("হাজিরা দুই ফোনে আলাদা", "Two phones disagree"), REFUSED: w("নেওয়া যায়নি", "Not accepted") };
+export const FLAG: W = { absent: w("অনুপস্থিত লেখা", "Marked absent"), spike: w("গড়ের চেয়ে অনেক বেশি", "Far above average"), over_lot: w("লটের চেয়ে বেশি", "More than the lot"), clock: w("ফোনের ঘড়ি ভুল", "Phone clock is off"), off_day: w("ছুটির দিনে কাজ", "Work on a day off") };
+export const word = (m: W, k: string) => m[k]?.()[0] ?? k;
+export const tone = (m: W, k: string): Tone => m[k]?.()[1] ?? "none";

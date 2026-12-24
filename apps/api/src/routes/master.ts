@@ -6,6 +6,7 @@ import { open, seal } from "../lib/crypto.ts";
 import { addTemplate, settingsOf, templateOf } from "../lib/setup.ts";
 import { TEMPLATES } from "../lib/templates.ts";
 import { decodeUpload, getRaw, saveFile } from "../lib/files.ts";
+import { notify } from "../lib/notify.ts";
 import { recheckMissingRates } from "../lib/work.ts";
 
 /** ছোট তালিকাগুলোর একই রকম CRUD। মোছা মানে বন্ধ করা, ইতিহাস থাকে। */
@@ -69,6 +70,7 @@ route("post", "/api/rates", { perm: "rate.propose", body: zRate }, async (x) => 
   if (own) await rateDateFree(x, x.body);
   const r = await x.db.rateCard.create({ data: { ...x.body, size: x.body.size || null, grade: x.body.grade || null, slabs: x.body.slabs?.length ? x.body.slabs : undefined, status: own ? "approved" : "proposed", proposedBy: x.me.memberId, approvedBy: own ? x.me.memberId : null } as any });
   await x.audit(own ? "create" : "propose", "RateCard", r.id, null, x.body);
+  await notify(x, ["owner"], "rate", own ? "রেট বদলেছে" : "রেটের প্রস্তাব এসেছে", `${x.me.name} নতুন রেট দিয়েছেন, ${x.body.from} থেকে।`, "/rates");
   if (own) await recheckMissingRates(x);
   return r;
 });
