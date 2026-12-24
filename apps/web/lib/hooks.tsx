@@ -12,7 +12,7 @@ export function useGet<T = any>(path: string | null, load: (p: string) => Promis
     if (!path) return;
     try { const data = await load(path); cache.set(path, data); if (live.current === path) set({ path, data, error: null, loading: false }); }
     catch (e) { if (live.current === path) set({ path, data: cache.get(path) as T, error: e instanceof ApiError ? e : new ApiError(500, "SERVER", ""), loading: false }); }
-  }, [path]); // eslint-disable-line
+  }, [path]);  
   useEffect(() => { set({ path, data: path ? (cache.get(path) as T) : undefined, error: null, loading: !!path }); void reload(); }, [reload, path]);
   return s.path === path ? { data: s.data, error: s.error, loading: s.loading, reload } : { data: path ? (cache.get(path) as T) : undefined, error: null, loading: true, reload };
 }

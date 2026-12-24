@@ -17,3 +17,4 @@ playwright-report/
 *.jks
 .DS_Store
 next-env.d.ts
+.next-app

@@ -4,5 +4,5 @@
   --bg: #f4f5f6; --paper: #ffffff; --ink: #1a2027; --ink-2: #52606b; --line: #d5dade; --line-2: #aeb7be;
   --run: #2f6690; --run-soft: #e6eef4; --done: #2e7d4f; --done-soft: #e5f1e9; --bad: #b3261e; --bad-soft: #f8e7e5; --wait: #7a5a00; --wait-soft: #f6efda;
   --tap: 48px; --gap: 16px; --side: 232px; --side-min: 64px; --r: 4px;
-  --font: "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
+  --font: "Anek Bangla Variable", "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
 }

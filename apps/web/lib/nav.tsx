@@ -1,5 +1,5 @@
 "use client";
-import { Banknote, BookOpenCheck, Boxes, Building2, CalendarDays, ClipboardList, Coins, Factory, FileClock, FileText, HandCoins, HardHat, Home, KanbanSquare, MessageSquareWarning, Package, PackageCheck, Ruler, Settings, ShieldCheck, ShoppingCart, Smartphone, Tags, Truck, Users, Wallet, Wrench, BarChart3, Calculator, Tv, Sparkles } from "lucide-react";
+import { Banknote, BookOpenCheck, Boxes, Building2, CalendarDays, ClipboardList, Coins, Factory, FileClock, FileText, HandCoins, HardHat, Home, KanbanSquare, MessageSquareWarning, Package, PackageCheck, Ruler, Settings, ShieldCheck, ShoppingCart, Smartphone, Tags, Truck, Users, Wallet, Wrench, Calculator, Tv, Sparkles } from "lucide-react";
 import { t } from "@k/ui";
 import type { Me } from "./hooks";
 export interface NavItem { href: string; label: () => string; icon: typeof Home; perm?: string | string[]; module?: string; group: "daily" | "make" | "money" | "manage"; only?: "web" }

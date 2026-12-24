@@ -10,7 +10,7 @@ import { FileButton, Page, Photo, shrink } from "@/lib/page";
 const WEEK = () => [[6, t("শনি", "Sat")], [0, t("রবি", "Sun")], [1, t("সোম", "Mon")], [2, t("মঙ্গল", "Tue")], [3, t("বুধ", "Wed")], [4, t("বৃহস্পতি", "Thu")], [5, t("শুক্র", "Fri")]] as [number, string][];
 export default function Settings() {
   const can = useCan(), [tab, set] = useState("factory"), q = useGet<any>("/api/settings"), { reload } = useMe(), { busy, run } = useBusy(), own = can("settings.write");
-  useEffect(() => { const v = new URLSearchParams(location.search).get("tab"); if (v) set(v); else if (!own) set("shift"); }, []); // eslint-disable-line
+  useEffect(() => { const v = new URLSearchParams(location.search).get("tab"); if (v) set(v); else if (!own) set("shift"); }, []);  
   const save = (body: any) => run("s", async () => { await call("PUT", "/api/settings", body); await Promise.all([q.reload(), reload()]); }, t("সেভ হয়েছে", "Saved"));
   return <Page title={t("সেটিংস", "Settings")}>{own && <Tabs value={tab} onChange={set} options={[["factory", t("কারখানা", "Factory")], ["mode", t("মোড ও অংশ", "Mode")], ["shift", t("শিফট ও দল", "Shifts and teams")], ["wage", t("মজুরির নিয়ম", "Wage rules")], ["law", t("শ্রম আইন", "Labour law")], ["see", t("কে কী দেখবে", "Who sees what")], ["support", t("সাপোর্ট", "Support")]]} />}
     {tab === "shift" ? <Shifts /> : <Show q={q}>{(s) => (tab === "factory" ? <Factory s={s} save={save} busy={!!busy} /> : tab === "mode" ? <Mode s={s} save={save} /> : tab === "wage" ? <Wage s={s} save={save} busy={!!busy} /> : tab === "law" ? <Law s={s} save={save} busy={!!busy} /> : tab === "see" ? <See s={s} save={save} busy={!!busy} /> : <Support />)}</Show>}</Page>;

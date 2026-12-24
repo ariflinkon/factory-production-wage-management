@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "db:setup": "node scripts/db-setup.mjs",
     "db:generate": "pnpm --filter @k/db generate",
@@ -15,14 +17,16 @@
     "test": "pnpm test:core && pnpm test:api",
     "test:core": "pnpm --filter @k/core test",
     "test:api": "pnpm --filter @k/api test",
-    "test:e2e": "playwright test",
-    "seed:demo": "pnpm --filter @k/api seed"
+    "test:e2e": "pnpm build:e2e && playwright test",
+    "seed:demo": "pnpm --filter @k/api seed",
+    "build:e2e": "pnpm --filter @k/web build && NEXT_DIST=.next-app NEXT_PUBLIC_CLIENT=app NEXT_PUBLIC_API_URL=http://localhost:4100 pnpm --filter @k/web build"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^22",
     "eslint": "^9",
     "typescript": "5.9.3",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.77.0",
+    "tsx": "^4"
   }
 }

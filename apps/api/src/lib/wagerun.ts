@@ -1,4 +1,4 @@
-import { addDays, addMonths, addWorkingDays, amountOf, computeSlip, dayCount, daysInMonth, earnFromWork, eachDay, fineAllowed, formatQty, formatRate, formatTaka, mulDiv, overtimePay, pickRate, splitTeam, weekday, type LawSettings, type LoanInput, type RateCard, type SlipLine, type WorkRow } from "@k/core";
+import { addDays, addMonths, addWorkingDays, amountOf, bn, computeSlip, dayCount, daysInMonth, earnFromWork, eachDay, fineAllowed, formatQty, formatRate, formatTaka, mulDiv, overtimePay, pickRate, splitTeam, weekday, type LawSettings, type LoanInput, type RateCard, type SlipLine, type WorkRow } from "@k/core";
 import type { Ctx } from "./http.ts";
 import { bad, conflict } from "./http.ts";
 import { rateCards } from "./work.ts";
@@ -13,12 +13,16 @@ export interface Bonus { kind: "festival" | "target" | "flat"; label: string; am
 /** এক খোঁজেই সব লাইন; ৪০,০০০ লাইনও এখানে এক query */
 async function loadWork(x: Ctx, where: "new" | "paid", to: string, from: string, runId: string): Promise<Raw[]> {
   const rows = where === "new"
-    ? await x.db.$queryRaw<any[]>`SELECT e."id", e."date", e."workerId", e."teamId", e."members", e."productId", e."stepId", e."size", e."lotId", e."kind", e."goodM"::float8 AS good, e."rejectM"::float8 AS reject, e."rejectReason", e."runId", COALESCE(o."kind" = 'repair', false) AS "ofRepair"
-        FROM "WorkEntry" e LEFT JOIN "WorkEntry" o ON o."id" = e."correctsId" AND o."factoryId" = e."factoryId"
+    ? await x.db.$queryRaw<any[]>`SELECT e."id", e."date", e."workerId", e."teamId", e."members", e."productId", e."stepId", e."size", e."lotId", e."kind", e."goodM"::float8 AS good, e."rejectM"::float8 AS reject, e."rejectReason", e."runId", e."correctsId"
+        FROM "WorkEntry" e
         WHERE e."factoryId" = current_factory() AND e."status" IN ('approved', 'in_wage') AND (e."runId" IS NULL OR e."runId" = ${runId}::uuid) AND e."date" <= ${to}`
-    : await x.db.$queryRaw<any[]>`SELECT e."id", e."date", e."workerId", e."teamId", e."members", e."productId", e."stepId", e."size", e."lotId", e."kind", e."goodM"::float8 AS good, e."rejectM"::float8 AS reject, e."rejectReason", e."runId", COALESCE(o."kind" = 'repair', false) AS "ofRepair"
-        FROM "WorkEntry" e LEFT JOIN "WorkEntry" o ON o."id" = e."correctsId" AND o."factoryId" = e."factoryId"
+    : await x.db.$queryRaw<any[]>`SELECT e."id", e."date", e."workerId", e."teamId", e."members", e."productId", e."stepId", e."size", e."lotId", e."kind", e."goodM"::float8 AS good, e."rejectM"::float8 AS reject, e."rejectReason", e."runId", e."correctsId"
+        FROM "WorkEntry" e
         WHERE e."factoryId" = current_factory() AND e."status" = 'locked' AND e."date" BETWEEN ${from} AND ${to} AND e."runId" <> ${runId}::uuid`;
+  // সংশোধনী কম থাকে, তাই আসলগুলো আলাদা খোঁজা। self-join করলে হঠাৎ অনেক লাইন ঢোকার পর (statistics পুরোনো) মিনিট লেগে যেত।
+  const fixes = [...new Set(rows.flatMap((r) => (r.correctsId ? [r.correctsId as string] : [])))];
+  const repairs = new Set(fixes.length ? (await x.db.workEntry.findMany({ where: { id: { in: fixes }, kind: "repair" }, select: { id: true } })).map((r) => r.id) : []);
+  for (const r of rows) r.ofRepair = !!r.correctsId && repairs.has(r.correctsId);
   return rows;
 }
 
@@ -64,7 +68,7 @@ export async function buildRun(x: Ctx, runId: string) {
   const oldRuns = lateMin < from ? await x.db.wageRun.findMany({ where: { status: { in: FINAL }, to: { gte: addMonths(lateMin, -1) } } }) : [];
 
   const lines = new Map<string, SlipLine[]>(workers.map((w) => [w.id, []])), used: string[] = [], unpriced: string[] = [];
-  const pieceLabel = (g: { productId: string; stepId: string; size: string | null }) => `${name.get(g.productId)} · ${name.get(g.stepId)}${g.size ? ` · ${g.size}` : ""}`;
+  const pieceLabel = (g: { productId: string; stepId: string; size: string | null }) => `${name.get(g.productId)} · ${name.get(g.stepId)}${g.size ? ` · ${bn(g.size)}` : ""}`;
 
   /** ---- একক কাজ ---- */
   const solo = Map.groupBy(fresh.filter((r) => r.workerId && !contractLots.has(r.lotId ?? "")), (r) => r.workerId!);

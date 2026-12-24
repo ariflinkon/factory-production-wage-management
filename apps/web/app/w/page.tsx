@@ -9,7 +9,7 @@ import { ATT, tone, WORK, word } from "@/lib/words";
 export default function Worker() {
   const [token, setToken] = useState(""), [d, set] = useState<any>(null), [err, setErr] = useState<ApiError | null>(null), [tab, setTab] = useState<"work" | "slips" | "att" | "bad">("work"), [slip, setSlip] = useState<string | null>(null), [f, setF] = useState({ date: "", about: "", text: "" }), [busy, setBusy] = useState(false);
   const load = async (k = token) => { try { set(await call("POST", "/api/public/worker", { token: k })); setErr(null); } catch (e) { setErr(e as ApiError); } };
-  useEffect(() => { const k = location.hash.slice(1); setToken(k); void load(k); }, []); // eslint-disable-line
+  useEffect(() => { const k = location.hash.slice(1); setToken(k); void load(k); }, []);  
   if (err) return <main className="center"><Failed offline={offline(err)} message={offline(err) ? t("নেট এলে আবার চেষ্টা করুন।", "Try again when you are online.") : err.message} retry={offline(err) ? () => load() : undefined} /></main>;
   if (!d) return <main className="center"><Loading /></main>;
   const days = [...new Set<string>(d.work.map((w: any) => w.date))];

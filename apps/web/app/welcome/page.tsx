@@ -31,7 +31,7 @@ export default function Welcome() {
     if (!isApp()) return;
     let h: any; void Native.app.addListener!("appUrlOpen", (e: { url: string }) => { const u = new URL(e.url); if (u.host === "auth") void finishOwner(u.searchParams.get("code")!).then(() => { void Native.browser.close!().catch(() => undefined); router.replace("/"); }).catch(fail); if (u.host === "join") router.push("/join" + u.hash); }).then((x) => { h = x; });
     return () => { h?.remove?.(); };
-  }, []); // eslint-disable-line
+  }, []);  
   const key = async (k: string) => {
     if (busy) return; const next = (k === "<" ? pin.slice(0, -1) : pin + k).slice(0, 6); setPin(next); setMsg(null);
     if (next.length < 6) return;

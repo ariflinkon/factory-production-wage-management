@@ -3,7 +3,7 @@ import { api, clientIp, Fail, limit, parse, readJson } from "../lib/http.ts";
 import { db } from "../lib/db.ts";
 import { cookie, newSession } from "../lib/session.ts";
 /** login ছাড়া ডেমো কারখানা। লেখা যায়, প্রতি রাতে আগের অবস্থায় ফেরে। */
-api.get("/api/demo", async (c) => c.json({ kinds: (await db.platform.factory.findMany({ where: { isDemo: true, deletedAt: null }, orderBy: { createdAt: "asc" }, select: { kind: true, name: true } })) }));
+api.get("/api/demo", async (c) => c.json({ kinds: (await db.platform.factory.findMany({ where: { isDemo: true, deletedAt: null }, orderBy: { kind: "asc" }, select: { kind: true, name: true } })) }));
 api.post("/api/demo", async (c) => {
   await limit("demo|" + clientIp(c), 30, 3600);
   const b = parse(z.object({ kind: z.string().max(30), role: z.enum(["owner", "manager", "supervisor", "accountant", "storekeeper"]) }), await readJson(c));

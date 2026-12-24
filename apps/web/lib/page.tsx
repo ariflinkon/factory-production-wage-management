@@ -14,7 +14,7 @@ export function Page({ title, help, actions, back, children }: { title: ReactNod
 }
 /** বড় তালিকা থেকে বাছা: খোঁজা যায়, বড় চাপার জায়গা */
 export function Chooser<T extends { id: string }>({ title, list, label, sub, onPick, onClose, find }: { title: string; list: T[]; label: (v: T) => ReactNode; sub?: (v: T) => ReactNode; onPick: (v: T) => void; onClose: () => void; find: (v: T) => string }) {
-  const [q, set] = useState(""), l = useMemo(() => { const s = fold(q); return s ? list.filter((v) => fold(find(v)).includes(s)) : list; }, [q, list]); // eslint-disable-line
+  const [q, set] = useState(""), l = useMemo(() => { const s = fold(q); return s ? list.filter((v) => fold(find(v)).includes(s)) : list; }, [q, list]);  
   return <Dialog title={title} onClose={onClose}>{list.length > 8 && <SearchBox value={q} onChange={set} />}<ul className="list" style={{ margin: "0 -18px" }}>{l.slice(0, 200).map((v) => <li key={v.id}><button type="button" className="item" onClick={() => onPick(v)}><span className="grow"><b>{label(v)}</b>{sub && <span className="muted small">{sub(v)}</span>}</span></button></li>)}</ul>{!l.length && <p className="muted">{t("মিল নেই।", "No match.")}</p>}</Dialog>;
 }
 import { toLatin } from "@k/core";

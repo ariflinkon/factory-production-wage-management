@@ -82,8 +82,9 @@ export async function tick(now = Date.now()) {
   const h = dhaka(now), hour = new Date(now + 6 * 3_600_000).getUTCHours(), key = h.date + "-" + hour;
   if (last === key) return;
   last = key;
-  const jobs: Record<number, () => Promise<unknown>> = { 2: async () => { await reconcile(); await retention(); }, 3: cleanup, 20: daily };
-  if (!jobs[hour]) return;
+  const jobs: Record<number, (() => Promise<unknown>) | undefined> = { 2: async () => { await reconcile(); await retention(); }, 3: cleanup, 4: config.demo ? async () => (await import("../demo.ts")).seedDemo() : undefined, 20: daily };
+  const job = jobs[hour];
+  if (!job) return;
   const { count } = await db.platform.loginTicket.createMany({ data: [{ codeHash: "job:" + key, kind: "job", data: {}, expiresAt: new Date(now + 3 * 86_400_000) }], skipDuplicates: true });
-  if (count) await jobs[hour]();
+  if (count) await job();
 }

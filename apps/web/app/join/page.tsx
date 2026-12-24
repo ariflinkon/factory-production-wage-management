@@ -14,6 +14,6 @@ export default function Join() {
     try { const r = await call("POST", "/api/auth/join", { code: c, client: APP ? "app" : "web", name: navigator.userAgent.match(/;\s([^;)]+)\sBuild/)?.[1] ?? (APP ? "ফোন" : "ব্রাউজার") }); await store().wipe().catch(() => undefined); if (APP) await session.set({ device: r.device, token: null }); router.replace("/welcome"); }
     catch (e) { fail(e); set(false); }
   };
-  useEffect(() => { const h = location.hash.slice(1); if (h) { history.replaceState(null, "", location.pathname); void link(h); } }, []); // eslint-disable-line
+  useEffect(() => { const h = location.hash.slice(1); if (h) { history.replaceState(null, "", location.pathname); void link(h); } }, []);  
   return <main className="center"><Wordmark /><h1>{t("ফোন যুক্ত করুন", "Link this phone")}</h1>{busy ? <Loading /> : <><Scanner reason={t("মালিকের ফোনে বা কম্পিউটারে দেখানো QR পড়তে ক্যামেরা লাগে। ছবি কোথাও রাখা হয় না।", "The camera is used to read the owner's QR. No picture is kept.")} onCode={link} /><Field label={t("অথবা কোডটি লিখুন", "Or type the code")}><Input value={code} autoCapitalize="none" autoCorrect="off" onChange={(e) => setCode(e.target.value)} /></Field><Button onClick={() => link(code)} disabled={code.trim().length < 10}>{t("যুক্ত করুন", "Link")}</Button></>}</main>;
 }

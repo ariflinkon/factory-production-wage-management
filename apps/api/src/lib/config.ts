@@ -23,6 +23,8 @@ export const config = {
   geckox: { url: (env.GECKOX_URL ?? "https://geckox.net").replace(/\/$/, ""), code: env.GECKOX_TOOL_CODE ?? "geckox-karkhana", secret: env.GECKOX_TOOL_SECRET ?? "" },
   appOrigins: ["https://localhost", "capacitor://localhost", ...(prod ? [] : ["http://localhost:3000"])],
   appScheme: "karkhana",
+  /** চালু থাকলে প্রতি রাতে ডেমো কারখানা নতুন করে বসে */
+  demo: env.DEMO === "1",
   chromium: env.CHROMIUM_PATH,
   bootId: randomBytes(4).toString("hex"),
 };

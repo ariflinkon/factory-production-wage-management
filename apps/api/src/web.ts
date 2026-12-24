@@ -5,7 +5,7 @@ import type { Context } from "hono";
 import { config } from "./lib/config.ts";
 import { platformSetting } from "./lib/platform.ts";
 import { api } from "./app.ts";
-const TYPE: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".webp": "image/webp" };
+const TYPE: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".webp": "image/webp" };
 const scripts = new Map<string, string>();
 /** Next-এর static পেজে inline script থাকে; 'unsafe-inline' না দিয়ে প্রতিটির hash দেওয়া হয় */
 async function csp(file: string, html: string, pub: boolean) {

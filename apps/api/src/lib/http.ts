@@ -1,15 +1,17 @@
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
 import { z } from "zod";
-import { can, dhaka, packageAllows, scopeOf, subscriptionState, type ClientKind, type Options, type PackageKind, type Perm, type Role } from "@k/core";
+import { can, dhaka, packageAllows, scopeOf, subscriptionState, type ClientKind, type Options, type PackageKind, type Perm, type Role, bn as toBangla } from "@k/core";
 import type { Tx } from "@k/db";
 import { db } from "./db.ts";
 import { config } from "./config.ts";
 import { hash } from "./crypto.ts";
 
 export class Fail extends Error {
-  constructor(public status: 400 | 401 | 402 | 403 | 404 | 409 | 413 | 422 | 423 | 429 | 503, public code: string, public bn: string, public en: string, public data?: unknown) { super(code); }
+  constructor(public status: 400 | 401 | 402 | 403 | 404 | 409 | 413 | 422 | 423 | 429 | 503, public code: string, public bn: string, public en: string, public data?: any) { super(code); this.bn = bnDigits(bn); if (Array.isArray(data?.confirm)) for (const w of data.confirm) if (w?.bn) w.bn = bnDigits(w.bn); }
 }
+/** বাংলা বার্তার সংখ্যা বাংলায়; কোড, তারিখের ধরন বা ইংরেজি শব্দের গায়ে লাগা সংখ্যা যেমন আছে তেমন */
+export const bnDigits = (s: string) => s.replace(/(?<![A-Za-z0-9#_/-])\d[\d,.]*(?![A-Za-z0-9#_])/g, (m) => toBangla(m));
 export const notFound = (bn = "এটি পাওয়া যায়নি। তালিকা থেকে আবার বাছুন।", en = "Not found. Pick it from the list again.") => new Fail(404, "NOT_FOUND", bn, en);
 export const bad = (bn: string, en: string, code = "INVALID", data?: unknown) => new Fail(422, code, bn, en, data);
 export const conflict = (bn: string, en: string, code = "CONFLICT", data?: unknown) => new Fail(409, code, bn, en, data);

@@ -35,10 +35,10 @@ export default function Shell({ children }: { children: ReactNode }) {
       forget(); router.replace("/welcome");
     });
     setMin(localStorage.getItem("side") === "min"); void load();
-  }, []); // eslint-disable-line
+  }, []);  
   const id = me?.me.id;
-  useEffect(() => { if (id && !me?.me.support) { void outbox.start(id); void registerPush(); } }, [id]); // eslint-disable-line
-  useEffect(() => { if (me?.me.role === "owner" && me.factory.setupStep < 5 && !me.package.blocked && path === "/" && !sessionStorage.getItem("later")) router.replace("/setup"); }, [me, path]); // eslint-disable-line
+  useEffect(() => { if (id && !me?.me.support) { void outbox.start(id); void registerPush(); } }, [id]);  
+  useEffect(() => { if (me?.me.role === "owner" && me.factory.setupStep < 5 && !me.package.blocked && path === "/" && !sessionStorage.getItem("later")) router.replace("/setup"); }, [me, path]);  
   if (err) return <main className="center"><Failed offline={offline(err)} message={offline(err) ? undefined : err.message} retry={load} /></main>;
   if (!me) return <main className="center"><Loading /></main>;
   const fold = () => { setMin(!min); localStorage.setItem("side", min ? "wide" : "min"); };
@@ -65,7 +65,7 @@ function Strips({ me }: { me: Me }) {
     {!o.online && <div className="strip" role="status">{t("নেট নেই। হাজিরা ও কাজ ফোনে জমা থাকবে, নেট এলে নিজে যাবে।", "Offline. Attendance and work are kept here and sent later.")}</div>}
     {o.waiting > 0 && <div className="strip"><span className="grow">{t(`${n(o.waiting)}টি এন্ট্রি পাঠানো বাকি`, `${o.waiting} entries not sent yet`)}{o.stopped ? `: ${o.stopped}` : ""}</span><Link href="/work/outbox">{t("দেখুন", "See")}</Link><Button kind="line" busy={o.busy} onClick={() => outbox.flush()}>{t("এখন পাঠান", "Send now")}</Button></div>}
     {me.me.support && <div className="strip bad">{t("সাপোর্ট হিসেবে শুধু দেখছেন। কিছু বদলানো যাবে না।", "Support view. Nothing can be changed.")}</div>}
-    {me.factory.isDemo && <div className="strip">{t("এটি ডেমো কারখানা। তথ্যগুলো নমুনা।", "This is the demo factory with sample data.")}</div>}
+    {me.factory.isDemo && <div className="strip demo-bar">{t("এটি ডেমো কারখানা। তথ্যগুলো নমুনা।", "This is the demo factory with sample data.")}</div>}
     {p.state === "readonly" ? <div className="strip bad"><span className="grow">{t("প্যাকেজের মেয়াদ শেষ। পুরোনো হিসাব দেখা ও নামানো যাবে, নতুন লেখা বন্ধ।", "Your package has ended. You can view and export only.")}</span>{!APP && p.plansUrl && <Link href="/package">{t("নবায়ন", "Renew")}</Link>}</div> : p.state === "grace" ? <div className="strip bad"><span className="grow">{t("প্যাকেজের মেয়াদ শেষ হয়েছে। ৭ দিন পর নতুন লেখা বন্ধ হবে।", "Your package has ended. New entries stop after 7 days.")}</span>{!APP && p.plansUrl && <Link href="/package">{t("নবায়ন", "Renew")}</Link>}</div> : p.daysLeft <= 7 && me.me.role === "owner" && !APP ? <div className="strip"><span className="grow">{p.trial ? t(`ট্রায়াল আর ${n(p.daysLeft)} দিন।`, `${p.daysLeft} trial days left.`) : t(`প্যাকেজ আর ${n(p.daysLeft)} দিন।`, `${p.daysLeft} days left in your package.`)}</span><Link href="/package">{t("প্যাকেজ দেখুন", "See packages")}</Link></div> : null}
     {me.ask && <AskSupport me={me} />}
     {me.announcements?.map((a) => <div className="strip" key={a.id}><b>{a.title}</b> {a.body}</div>)}
