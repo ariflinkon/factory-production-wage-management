@@ -21,11 +21,14 @@ jobs:
         env: { API_URL: "${{ inputs.api_url }}" }
       - run: pnpm exec cap sync android
         working-directory: apps/mobile
-      - run: chmod +x gradlew && ./gradlew assembleDebug lintDebug --no-daemon
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
         working-directory: apps/mobile/android
         env: { APP_BUILD: "${{ github.run_number }}" }
       - uses: actions/upload-artifact@v4
         with: { name: karkhana-test-apk, path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 30 }
+      - run: ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | grep -v "^	at org.gradle" | tail -60; r=${PIPESTATUS[0]}; grep -E 'id=|message=|file=' app/build/reports/lint-results-debug.xml | cut -c1-300 | head -120; exit $r
+        shell: bash
+        working-directory: apps/mobile/android
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: lint, path: apps/mobile/android/app/build/reports, if-no-files-found: ignore }
