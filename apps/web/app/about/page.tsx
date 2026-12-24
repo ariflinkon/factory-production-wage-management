@@ -18,6 +18,7 @@ export default function About() {
   const Q: [string, string, string, string][] = [
     ["work", t("কে কত কাজ করল?", "Who did how much?"), t("সুপারভাইজার ফোনে শ্রমিক বেছে পিস লেখে। শেষ কাজটি নিজে বসে থাকে, তাই কয়েক চাপেই শেষ। নেট না থাকলে ফোনে জমা থাকে।", "The supervisor picks a worker and types the pieces. The last job is filled in. It works offline too."), t("কাজ জমার পাতা", "Work entry screen")],
     ["wage", t("কে কত মজুরি পাবে?", "What does each person earn?"), t("পিস, দৈনিক, মাসিক বা দলের কাজ, সব মিলে এক চাপে হিসাব। প্রতিটি অঙ্কে চাপলে 'কীভাবে এলো' দেখা যায়।", "Piece, daily, monthly or team work, worked out in one tap. Tap any figure to see how it was reached."), t("মজুরির পাতা", "Wages screen")],
+    ["board", t("কোন কাজ কোথায় আটকে আছে?", "Where is work stuck?"), t("বোর্ডে প্রতিটি লট কোন ধাপে, কত পিস বাকি আর কতক্ষণ ধরে থেমে আছে তা দেখা যায়। থামলে কারণও লেখা থাকে।", "The board shows which step every lot is at, how many pieces are left and how long it has waited, with the reason."), t("উৎপাদন বোর্ড", "Production board")],
   ];
   const F: [string, string][] = [
     [t("কম্পিউটার না থাকলে চলবে?", "Do I need a computer?"), t("চলবে। শুধু মোবাইল প্যাকেজেই সেটআপ থেকে মজুরি ও স্লিপ, সব আছে।", "No. The mobile package covers everything from setup to wage slips.")],

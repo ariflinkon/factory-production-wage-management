@@ -83,6 +83,6 @@ export class Maker {
     if (live[0]) for (const w of workers.filter((x) => x.step).slice(0, 6)) { const id = k.step(w.step); if (live[0].steps.includes(id)) await k.api("POST", "/api/assignments", { lotId: live[0].id, stepId: id, workerId: w.id, date: k.today, targetM: qty(k.kind === "shoe" ? 25 : 60) }); }
     for (const l of live.slice(-2)) if (!(l.used[l.steps[0]!] ?? 0)) await k.api("POST", `/api/lots/${l.id}/bundles`, { eachM: qty(20) });
     // লেখার সময় সবই এইমাত্র; আটকে থাকার হিসাব ঠিক দেখাতে কাজের দিনের বিকেল বসে
-    await db.tenant(k.id, async (tx) => { await tx.$executeRaw`UPDATE "WorkEntry" SET "receivedAt" = ("date" || ' 11:30')::timestamp WHERE "factoryId" = current_factory() AND "date" < ${k.today}`; await tx.$executeRaw`UPDATE "Lot" SET "statusAt" = ("startDate" || ' 03:00')::timestamp WHERE "factoryId" = current_factory() AND "status" = 'running' AND "startDate" IS NOT NULL`; });
+    await db.tenant(k.id, async (tx) => { await tx.$executeRaw`UPDATE "WorkEntry" SET "receivedAt" = ("date" || ' 11:30')::timestamp WHERE "factoryId" = current_factory() AND "date" < ${k.today}`; await tx.$executeRaw`UPDATE "Lot" l SET "startDate" = w.d FROM (SELECT "lotId", min("date") AS d FROM "WorkEntry" WHERE "factoryId" = current_factory() AND "lotId" IS NOT NULL GROUP BY 1) w WHERE w."lotId" = l."id" AND l."factoryId" = current_factory()`; await tx.$executeRaw`UPDATE "Lot" SET "statusAt" = ("startDate" || ' 03:00')::timestamp WHERE "factoryId" = current_factory() AND "status" = 'running' AND "startDate" IS NOT NULL`; });
   }
 }
