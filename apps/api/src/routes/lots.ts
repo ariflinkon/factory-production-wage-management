@@ -17,7 +17,7 @@ route("get", "/api/lots", { perm: "production.read", q: z.object({ status: z.enu
   return list.map((l) => seen(x, { ...l, order: l.orderId ? orders.get(l.orderId)?.code : null, party: l.orderId ? parties.get(orders.get(l.orderId)?.partyId ?? "") : null }));
 });
 const zLot = z.object({ productId: zId, orderId: zId.nullish(), size: z.string().trim().max(20).nullish(), color: z.string().trim().max(40).nullish(), qtyM: zQty.min(1000, "কত পিসের লট লিখুন।"), dueDate: zDate.nullish(), priority: z.number().int().min(0).max(3).default(0), unitId: zId.nullish(), contractAmount: zMoney.nullish(), contractTeamId: zId.nullish() });
-route("post", "/api/lots", { perm: "production.write", body: zLot }, async (x) => {
+route("post", "/api/lots", { perm: "production.write", feature: "production", body: zLot }, async (x) => {
   if (x.body.contractAmount) { if (x.me.role !== "owner") x.need("rate.write"); if (!x.body.contractTeamId) throw bad("চুক্তির কাজ কোন দলের বাছুন।", "Choose the team for the contract."); }
   if (x.body.orderId) { const o = await x.db.order.findUnique({ where: { id: x.body.orderId } }); if (!o) throw notFound(); if (!["confirmed", "production", "part_delivered"].includes(o.status)) throw conflict("আগে অর্ডার পাকা করুন।", "Confirm the order first."); if (o.status === "confirmed") await x.db.order.update({ where: { id: o.id }, data: { status: "production" } }); }
   return makeLot(x, x.body);
@@ -35,7 +35,7 @@ route("get", "/api/lots/:id", { perm: "production.read" }, async (x) => {
     work: work.map((w) => ({ ...w, step: step(w.stepId), who: w.workerId ? workers.get(w.workerId) : teams.get(w.teamId ?? "") })),
     ...(x.can("stock.request") ? { materials: (await lotMaterials(x.db, l)).map((m) => { if (x.can("stock.price")) return m; const { value: _v, ...r } = m; return r; }) } : {}) });
 });
-route("put", "/api/lots/:id", { perm: "production.write", body: z.object({ qtyM: zQty.min(1000).optional(), color: z.string().trim().max(40).nullish(), dueDate: zDate.nullish(), priority: z.number().int().min(0).max(3).optional(), unitId: zId.nullish(), orderId: zId.nullish() }) }, async (x) => {
+route("put", "/api/lots/:id", { perm: "production.write", feature: "production", body: z.object({ qtyM: zQty.min(1000).optional(), color: z.string().trim().max(40).nullish(), dueDate: zDate.nullish(), priority: z.number().int().min(0).max(3).optional(), unitId: zId.nullish(), orderId: zId.nullish() }) }, async (x) => {
   await lockLot(x, x.p.id!); const l = await getLot(x, x.p.id!), b = x.body;
   if (["done", "cancelled"].includes(l.status)) throw conflict("শেষ লট বদলানো যায় না।", "A finished lot cannot be changed.");
   if (b.qtyM !== undefined && b.qtyM < Number(l.qtyM)) { const first = await x.db.productStep.findFirst({ where: { productId: l.productId }, orderBy: { seq: "asc" } }), used = first ? (await stepTotals(x.db, l.id, first.stepId)).used : 0, inB = await bundledM(x, l.id); if (b.qtyM < Math.max(used, inB)) throw conflict(`এই লটে ${formatQty(Math.max(used, inB))} পিসের কাজ বা বান্ডিল হয়ে গেছে। এর কম করা যাবে না।`, "More pieces than that are already in work or bundles."); }
@@ -49,13 +49,13 @@ export async function lastGood(x: Pick<Ctx, "db">, l: { id: string; productId: s
 export async function receive(x: Ctx, l: { id: string; productId: string; size: string | null; color: string | null }, qtyM: number, date: string) {
   if (qtyM > 0) await x.db.finishedMove.create({ data: { productId: l.productId, size: l.size, color: l.color, lotId: l.id, date, qtyM, kind: "made", by: x.me.memberId } as any });
 }
-route("post", "/api/lots/:id/receive", { perm: ["production.write", "stock.write"], body: z.object({ qtyM: zQty.min(1, "কত পিস উঠল লিখুন।"), date: zDate }) }, async (x) => {
+route("post", "/api/lots/:id/receive", { perm: ["production.write", "stock.write"], feature: "production", body: z.object({ qtyM: zQty.min(1, "কত পিস উঠল লিখুন।"), date: zDate }) }, async (x) => {
   await lockLot(x, x.p.id!); const l = await getLot(x, x.p.id!), room = (await lastGood(x, l)) - (await receivedM(x, l.id));
   if (x.body.date > x.today) throw bad("সামনের তারিখ দেওয়া যায় না।", "The date is in the future.");
   if (x.body.qtyM > room) throw bad(`শেষ ধাপ পার হয়ে গুদামে ওঠার বাকি আছে ${formatQty(Math.max(0, room))}টি।`, "More than the pieces that finished the last step.", "OVER_DONE");
   await receive(x, l, x.body.qtyM, x.body.date); await x.audit("receive", "Lot", l.id, null, x.body);
 });
-route("post", "/api/lots/:id/move", { perm: ["production.write", "work.approve"], body: z.object({ to: z.enum(["running", "paused", "done", "cancelled"]), reason: z.string().trim().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
+route("post", "/api/lots/:id/move", { perm: ["production.write", "work.approve"], feature: "production", body: z.object({ to: z.enum(["running", "paused", "done", "cancelled"]), reason: z.string().trim().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
   await lockLot(x, x.p.id!); const l = await getLot(x, x.p.id!), to = x.body.to;
   if (["done", "cancelled"].includes(to) || l.status === "done") x.need("production.write");
   if (!canMove("lot", l.status, to)) throw conflict("এই অবস্থা থেকে সেখানে যাওয়া যায় না। পেজটি আবার খুলুন।", "That step is not possible now.", "BAD_STATE");
@@ -73,7 +73,7 @@ route("post", "/api/lots/:id/move", { perm: ["production.write", "work.approve"]
 
 /** ---------- ভাগ ও জোড়া ---------- */
 const bundledM = async (x: Pick<Ctx, "db">, lotId: string) => Number((await x.db.bundle.aggregate({ where: { lotId, active: true }, _sum: { qtyM: true } }))._sum.qtyM ?? 0);
-route("post", "/api/lots/:id/split", { perm: "production.write", body: z.object({ qtyM: zQty.min(1000, "কত পিস আলাদা হবে লিখুন।") }) }, async (x) => {
+route("post", "/api/lots/:id/split", { perm: "production.write", feature: "production", body: z.object({ qtyM: zQty.min(1000, "কত পিস আলাদা হবে লিখুন।") }) }, async (x) => {
   await lockLot(x, x.p.id!); const l = await getLot(x, x.p.id!), q = x.body.qtyM;
   if (["done", "cancelled"].includes(l.status)) throw conflict("শেষ লট ভাগ করা যায় না।", "A finished lot cannot be split.");
   if (l.contractAmount) throw conflict("চুক্তির লট ভাগ করা যায় না, কারণ টাকা পুরো লটের।", "A contract lot cannot be split.");
@@ -83,7 +83,7 @@ route("post", "/api/lots/:id/split", { perm: "production.write", body: z.object(
   const n = await makeLot(x, { productId: l.productId, orderId: l.orderId, size: l.size, color: l.color, qtyM: q, dueDate: l.dueDate, priority: l.priority, unitId: l.unitId, parentId: l.id, bomVersionId: l.bomVersionId });
   await x.audit("split", "Lot", l.id, { qtyM: l.qtyM }, { qtyM: q, to: n.code }); return { id: n.id, code: n.code };
 });
-route("post", "/api/lots/:id/merge", { perm: "production.write", body: z.object({ from: zId }) }, async (x) => {
+route("post", "/api/lots/:id/merge", { perm: "production.write", feature: "production", body: z.object({ from: zId }) }, async (x) => {
   if (x.body.from === x.p.id) throw bad("অন্য একটি লট বাছুন।", "Choose another lot.");
   for (const id of [x.p.id!, x.body.from].sort()) await lockLot(x, id);
   const a = await getLot(x, x.p.id!), b = await getLot(x, x.body.from);
@@ -98,7 +98,7 @@ route("post", "/api/lots/:id/merge", { perm: "production.write", body: z.object(
 });
 
 /** ---------- বান্ডিল ---------- */
-route("post", "/api/lots/:id/bundles", { perm: ["production.write", "work.approve"], body: z.object({ eachM: zQty.min(1000, "প্রতি বান্ডিলে কত পিস লিখুন।"), totalM: zQty.nullish() }) }, async (x) => {
+route("post", "/api/lots/:id/bundles", { perm: ["production.write", "work.approve"], feature: "production", body: z.object({ eachM: zQty.min(1000, "প্রতি বান্ডিলে কত পিস লিখুন।"), totalM: zQty.nullish() }) }, async (x) => {
   await lockLot(x, x.p.id!); const l = await getLot(x, x.p.id!);
   if (["done", "cancelled"].includes(l.status)) throw conflict("শেষ লটে বান্ডিল হয় না।", "This lot is finished.");
   const free = Number(l.qtyM) - (await bundledM(x, l.id)); let left = Math.min(free, x.body.totalM || free);
@@ -108,7 +108,7 @@ route("post", "/api/lots/:id/bundles", { perm: ["production.write", "work.approv
   while (left > 0) { const q = Math.min(left, x.body.eachM); rows.push({ code: `${l.code}-${++n}`, lotId: l.id, size: l.size, color: l.color, qtyM: q }); left -= q; }
   await x.db.bundle.createMany({ data: rows as any }); await x.audit("bundles", "Lot", l.id, null, { count: rows.length, eachM: x.body.eachM }); return { count: rows.length };
 });
-route("post", "/api/bundles/:id/remove", { perm: "production.write" }, async (x) => {
+route("post", "/api/bundles/:id/remove", { perm: "production.write", feature: "production" }, async (x) => {
   const b = await x.db.bundle.findUnique({ where: { id: x.p.id! } }); if (!b) throw notFound();
   if (await x.db.workEntry.count({ where: { bundleId: b.id, status: { not: "corrected" } } })) throw conflict("এই বান্ডিলে কাজ লেখা আছে, তাই সরানো যাবে না।", "Work is entered on this bundle.");
   await x.db.bundle.update({ where: { id: b.id }, data: { active: false } }); await x.audit("remove", "Bundle", b.id, { code: b.code });
@@ -138,7 +138,7 @@ async function assignments(x: Ctx, where: object) {
     doneM: (done as any[]).filter((d) => d.lotId === r.lotId && d.stepId === r.stepId && d.date === r.date && (r.workerId ? d.workerId === r.workerId : r.teamId ? d.teamId === r.teamId || of(workers, d.workerId)?.teamId === r.teamId : true)).reduce((s, d) => s + Number(d._sum.goodM ?? 0), 0) })).filter((r) => !team || !r.teamOf || x.me.teamIds.includes(r.teamOf));
 }
 route("get", "/api/assignments", { perm: "production.read", q: z.object({ date: zDate }) }, (x) => assignments(x, { date: x.q.date }));
-route("post", "/api/assignments", { perm: ["production.write", "work.approve"], body: z.object({ lotId: zId, stepId: zId, workerId: zId.nullish(), teamId: zId.nullish(), machineId: zId.nullish(), date: zDate, targetM: zQty.min(1, "কত পিস টার্গেট লিখুন।") }) }, async (x) => {
+route("post", "/api/assignments", { perm: ["production.write", "work.approve"], feature: "production", body: z.object({ lotId: zId, stepId: zId, workerId: zId.nullish(), teamId: zId.nullish(), machineId: zId.nullish(), date: zDate, targetM: zQty.min(1, "কত পিস টার্গেট লিখুন।") }) }, async (x) => {
   const b = x.body, l = await getLot(x, b.lotId);
   if (!b.workerId && !b.teamId && !b.machineId) throw bad("শ্রমিক, দল বা মেশিন বাছুন।", "Choose a worker, team or machine.");
   if (!(await x.db.productStep.count({ where: { productId: l.productId, stepId: b.stepId } }))) throw bad("এই পণ্যে এই ধাপ নেই।", "This product does not have this step.");

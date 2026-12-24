@@ -1,4 +1,8 @@
 /** login ছাড়া খোলা পেজের API। token সবসময় POST body-তে, তাই URL বা log-এ যায় না। */
+import { billHtml, quoteHtml } from "../print/sales.ts";
+import { billDoc } from "./sales.ts";
+import { quoteDoc } from "./costing.ts";
+import { printFile } from "./docs.ts";
 import { z } from "zod";
 import type { Context } from "hono";
 import { addDays, addMonths, dhaka } from "@k/core";
@@ -58,7 +62,9 @@ api.post("/api/public/dispute", async (c) => {
 });
 /** স্লিপ: শ্রমিকের নিজের লিংক থেকে, অথবা শেয়ার করা এক স্লিপের লিংক থেকে */
 api.post("/api/public/slip", async (c) => {
-  const { l, b } = await useLink(c, ["worker", "slip"]);
+  const { l, b } = await useLink(c, ["worker", "slip", "invoice", "delivery", "quotation"]), me = { factoryId: l.factoryId } as any;
+  if (l.kind === "quotation") { const q = await db.tenant(l.factoryId, (tx) => quoteDoc({ db: tx, me }, l.targetId)); if (b.file) { await limit("file|" + clientIp(c), 30, 300); return printFile(quoteHtml(q), "a4", "pdf", "quotation"); } const { factory: f, ...doc } = q; return json(c, { kind: l.kind, factory: { name: f.name, logo: f.logo }, doc }); }
+  if (l.kind === "invoice" || l.kind === "delivery") { const kind = l.kind, r = await db.tenant(l.factoryId, (tx) => billDoc({ db: tx, me }, kind, l.targetId)), doc = { ...r, party: { ...r.party, phone: null } }; if (b.file) { await limit("file|" + clientIp(c), 30, 300); return printFile(billHtml(doc, "a4"), "a4", "pdf", kind); } const { factory: f, ...rest } = doc; return json(c, { kind, factory: { name: f.name, logo: f.logo }, doc: rest }); }
   const id = l.kind === "slip" ? l.targetId : parse(z.object({ slip: z.uuid() }).loose(), b).slip;
   const docs = await db.tenant(l.factoryId, async (tx) => {
     const s = await tx.wageSlip.findFirst({ where: { id, ...(l.kind === "worker" ? { workerId: l.targetId } : {}) } });

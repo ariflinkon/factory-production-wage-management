@@ -120,7 +120,7 @@ export async function buildRun(x: Ctx, runId: string) {
     if (!members.length) continue;
     const days = await x.db.attendance.groupBy({ by: ["workerId"], where: { workerId: { in: members.map((m) => m.id) }, date: { gte: lot.startDate ?? from, lte: lot.doneDate! }, status: { in: ["present", "half"] } }, _count: true }) as any[];
     const parts = splitTeam(Number(lot.contractAmount), members.map((m) => ({ code: m.code, weight: days.length ? (days.find((d) => d.workerId === m.id)?._count ?? 0) : 1 })));
-    members.forEach((m, i) => { if (parts[i]) lines.get(m.id)!.push({ kind: "team", label: `লট চুক্তি ${lot.code}`, amount: parts[i]!, how: `চুক্তি ${formatTaka(Number(lot.contractAmount))}, ওই লটের কাজের দিন অনুপাতে ভাগ` }); });
+    members.forEach((m, i) => { if (parts[i]) lines.get(m.id)!.push({ kind: "team", label: `লট চুক্তি ${lot.code}`, amount: parts[i]!, ref: lot.id, how: `চুক্তি ${formatTaka(Number(lot.contractAmount))}, ওই লটের কাজের দিন অনুপাতে ভাগ` }); });
     lotIds.push(lot.id);
   }
   used.push(...fresh.filter((r) => r.lotId && contractLots.has(r.lotId) && (r.workerId ? inRun.has(r.workerId) : r.members?.some((m) => inRun.has(m.workerId)))).map((r) => r.id));

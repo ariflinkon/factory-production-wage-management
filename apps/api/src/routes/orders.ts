@@ -32,7 +32,7 @@ route("get", "/api/orders/:id", { perm: "production.read" }, async (x) => {
   const rows = lines.map((l) => { const same = lots.filter((v) => v.productId === l.productId && (v.size ?? "") === (l.size ?? "") && (v.color ?? "") === (l.color ?? "")); return { id: l.id, productId: l.productId, product: products.get(l.productId)?.name, unit: products.get(l.productId)?.unit, size: l.size, color: l.color, qtyM: Number(l.qtyM), lotM: same.reduce((s, v) => s + Number(v.qtyM), 0), doneM: same.reduce((s, v) => s + v.doneM, 0), ...(x.can("sales.read") ? { price: Number(l.price), total: lineTotal(l) } : {}) }; });
   return strip(x, { ...o, party: party?.name, lines: rows, lots: lots.map((l) => ({ id: l.id, code: l.code, product: l.product, size: l.size, color: l.color, qtyM: l.qtyM, status: l.status, doneM: l.doneM, at: l.steps.find((s) => s.stepId === l.at)?.name, since: l.since })), risk: risk ?? null, total: orderTotal(lines, o.discount), ...(x.can("stock.read") ? { need: await materialNeed(x, o.id) } : {}) });
 });
-route("post", "/api/orders", { perm: "sales.write", body: zOrder.extend({ status: z.enum(["quotation", "confirmed"]).default("confirmed"), advance: zMoney.default(0), accountId: zId.nullish(), photo: z.string().optional() }) }, async (x) => {
+route("post", "/api/orders", { perm: "sales.write", feature: "production", body: zOrder.extend({ status: z.enum(["quotation", "confirmed"]).default("confirmed"), advance: zMoney.default(0), accountId: zId.nullish(), photo: z.string().optional() }) }, async (x) => {
   const { lines, advance, accountId, photo, ...o } = x.body; await check(x, x.body);
   if (o.status === "quotation" && advance) throw bad("কোটেশনে অগ্রিম নয়। আগে অর্ডার পাকা করুন।", "Confirm the order before taking an advance.");
   const code = "ORD" + String(await nextNo(x.db, "order")).padStart(3, "0"), r = await x.db.order.create({ data: { ...o, code, advance } as any });
@@ -41,7 +41,7 @@ route("post", "/api/orders", { perm: "sales.write", body: zOrder.extend({ status
   await partyMoney(x, { partyId: o.partyId, dir: "in", amount: advance, accountId, date: o.date, kind: "order_advance", refType: "Order", refId: r.id, note: `অর্ডার ${code}` });
   await x.audit("create", "Order", r.id, null, { ...o, code, advance, lines }); return { id: r.id, code };
 });
-route("put", "/api/orders/:id", { perm: "sales.write", body: zOrder }, async (x) => {
+route("put", "/api/orders/:id", { perm: "sales.write", feature: "production", body: zOrder }, async (x) => {
   const { lines, ...o } = x.body, old = await x.db.order.findUnique({ where: { id: x.p.id! } }); if (!old) throw notFound();
   if (["done", "cancelled"].includes(old.status)) throw conflict("শেষ বা বাতিল অর্ডার বদলানো যায় না।", "A closed order cannot be changed.");
   if (old.partyId !== o.partyId && Number(old.advance)) throw conflict("অগ্রিম নেওয়া হয়ে গেছে, তাই ক্রেতা বদলানো যাবে না।", "The buyer cannot change after an advance.");
@@ -50,7 +50,7 @@ route("put", "/api/orders/:id", { perm: "sales.write", body: zOrder }, async (x)
   await x.db.orderLine.createMany({ data: lines.map((l) => ({ ...l, size: l.size || null, color: l.color || null, orderId: old.id })) as any });
   await x.audit("update", "Order", old.id, { ...old, lines: before }, x.body);
 });
-route("post", "/api/orders/:id/move", { perm: "sales.write", body: z.object({ to: z.enum(["confirmed", "production", "done", "cancelled"]), reason: z.string().trim().max(200).nullish() }) }, async (x) => {
+route("post", "/api/orders/:id/move", { perm: "sales.write", feature: "production", body: z.object({ to: z.enum(["confirmed", "production", "done", "cancelled"]), reason: z.string().trim().max(200).nullish() }) }, async (x) => {
   const o = await x.db.order.findUnique({ where: { id: x.p.id! } }), to = x.body.to; if (!o) throw notFound();
   if (!canMove("order", o.status, to)) throw conflict("এই অবস্থা থেকে সেখানে যাওয়া যায় না। পেজটি আবার খুলুন।", "That step is not possible now.", "BAD_STATE");
   if (to === "cancelled") {
@@ -61,19 +61,19 @@ route("post", "/api/orders/:id/move", { perm: "sales.write", body: z.object({ to
   await x.db.order.update({ where: { id: o.id }, data: { status: to, cancelReason: to === "cancelled" ? x.body.reason : null } });
   await x.audit("move", "Order", o.id, { status: o.status }, x.body);
 });
-route("post", "/api/orders/:id/sample", { perm: "sales.write", body: z.object({ status: z.enum(["none", "making", "sent", "approved", "rejected"]), photo: z.string().optional() }) }, async (x) => {
+route("post", "/api/orders/:id/sample", { perm: "sales.write", feature: "production", body: z.object({ status: z.enum(["none", "making", "sent", "approved", "rejected"]), photo: z.string().optional() }) }, async (x) => {
   const o = await x.db.order.findUnique({ where: { id: x.p.id! } }); if (!o) throw notFound();
   await x.db.order.update({ where: { id: o.id }, data: { sampleStatus: x.body.status, ...(x.body.photo ? { samplePhoto: (await saveFile(x.db, x.me.factoryId, decodeUpload(x.body.photo), "order", o.id, x.me.memberId)).id } : {}) } });
   await x.audit("sample", "Order", o.id, { sampleStatus: o.sampleStatus }, { status: x.body.status });
 });
-route("post", "/api/orders/:id/advance", { perm: "sales.write", body: z.object({ amount: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), date: zDate, accountId: zId.nullish() }) }, async (x) => {
+route("post", "/api/orders/:id/advance", { perm: "sales.write", feature: "production", body: z.object({ amount: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), date: zDate, accountId: zId.nullish() }) }, async (x) => {
   const o = await x.db.order.findUnique({ where: { id: x.p.id! } }); if (!o) throw notFound();
   if (["quotation", "cancelled"].includes(o.status)) throw conflict("পাকা অর্ডারে অগ্রিম নেওয়া যায়।", "Confirm the order first.");
   await partyMoney(x, { ...x.body, partyId: o.partyId, dir: "in", kind: "order_advance", refType: "Order", refId: o.id, note: `অর্ডার ${o.code}` });
   await x.db.order.update({ where: { id: o.id }, data: { advance: { increment: x.body.amount } } }); await x.audit("advance", "Order", o.id, null, x.body);
 });
 /** অর্ডারের প্রতি সাইজ ও রঙের জন্য লট। lotSizeM দিলে বড় সংখ্যা কয়েক লটে ভাগ হয়। */
-route("post", "/api/orders/:id/lots", { perm: "production.write", body: z.object({ lotSizeM: zQty.nullish() }) }, async (x) => {
+route("post", "/api/orders/:id/lots", { perm: "production.write", feature: "production", body: z.object({ lotSizeM: zQty.nullish() }) }, async (x) => {
   const o = await x.db.order.findUnique({ where: { id: x.p.id! } }); if (!o) throw notFound();
   if (!["confirmed", "production", "part_delivered"].includes(o.status)) throw conflict("আগে অর্ডার পাকা করুন, তারপর লট বানান।", "Confirm the order first.");
   if (o.sampleStatus === "rejected") throw conflict("ক্রেতা নমুনা ফেরত দিয়েছেন। আগে নমুনা অনুমোদন নিন।", "The sample was rejected.");

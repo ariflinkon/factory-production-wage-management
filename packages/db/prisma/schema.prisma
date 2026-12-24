@@ -1229,6 +1229,7 @@ model FinishedMove {
   kind      String
   refId     String?  @db.Uuid
   by        String?
+  note String?
   createdAt DateTime @default(now())
 
   @@index([factoryId, productId])
@@ -1245,6 +1246,8 @@ model Cheque {
   amount    BigInt
   status    String   @default("pending")
   accountId String?  @db.Uuid
+  note String?
+  doneDate String?
   createdAt DateTime @default(now())
 
   @@index([factoryId])
@@ -1259,6 +1262,7 @@ model Quotation {
   data      Json
   cost      BigInt
   price     BigInt
+  productId String? @db.Uuid
   createdAt DateTime @default(now())
 
   @@unique([factoryId, no])
@@ -1355,4 +1359,34 @@ model ErasedPerson {
   createdAt DateTime @default(now())
 
   @@index([factoryId])
+}
+
+/// মজুরি কোন লটে গেল; lotId না থাকলে "লটে না যাওয়া মজুরি"
+model LabourShare {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  runId     String?  @db.Uuid
+  workerId  String   @db.Uuid
+  lotId     String?  @db.Uuid
+  date      String
+  amount    BigInt
+  createdAt DateTime @default(now())
+  @@index([factoryId, lotId])
+  @@index([factoryId, date])
+}
+
+model SalesReturn {
+  id        String   @id @default(uuid()) @db.Uuid
+  factoryId String   @db.Uuid
+  no        Int
+  invoiceId String   @db.Uuid
+  partyId   String   @db.Uuid
+  date      String
+  lines     Json
+  amount    BigInt
+  vat       BigInt   @default(0)
+  reason    String?
+  createdAt DateTime @default(now())
+  @@unique([factoryId, no])
+  @@index([factoryId, invoiceId])
 }

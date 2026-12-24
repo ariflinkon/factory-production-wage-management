@@ -1,0 +1,26 @@
+import { bn, formatQty, formatTaka, mulDiv } from "@k/core";
+import type { SaleLine } from "../lib/sales.ts";
+import { digits, esc, page } from "./render.ts";
+import { d } from "./slip.ts";
+interface Head { name: string; address: string | null; phone: string | null; logo: string | null }
+export interface Bill { kind: "invoice" | "delivery"; factory: Head; no: number; date: string; party: { name: string; address: string | null; phone: string | null }; order: string | null; challan: number | null; lines: SaleLine[]; cancelled: boolean; vehicle: string | null; note: string | null; subtotal?: number; discount?: number; vat?: number; vatBp?: number; total?: number; dueDate?: string | null; balance?: number }
+const small = (s: string) => s === "58" || s === "80";
+const head = (f: Head, title: string, right: string) => `<div class="head"><div>${f.logo ? `<img src="${f.logo}">` : ""}<h1>${esc(f.name)}</h1><div class="m">${digits([f.address, f.phone && bn(f.phone)].filter(Boolean).join(" · "))}</div></div><div class="n"><h2>${esc(title)}</h2>${right}</div></div>`;
+const of = (l: SaleLine) => `${esc(l.name)}${l.size || l.color ? `<div class="m">${digits([l.size && "সাইজ " + bn(l.size), l.color].filter(Boolean).join(", "))}</div>` : ""}`;
+const sign = (a: string, b: string) => `<div class="sign"><span>${a}</span><span>${b}</span></div>`;
+const CSS = ".sign{display:flex;justify-content:space-between;margin-top:22mm}.sign span{border-top:1px solid #1A2027;padding-top:2px;min-width:42mm;text-align:center}.to{margin:2px 0 8px}.sum{width:62%;margin-left:auto;margin-top:8px}.void{border:2px solid #A3201B;color:#A3201B;display:inline-block;padding:0 8px;font-weight:700;font-size:18px}";
+export function billHtml(b: Bill, size: string) {
+  const inv = b.kind === "invoice", s = small(size), rows = b.lines.map((l, i) => s ? `<tr><td>${of(l)}<div class="m">${digits(formatQty(l.qtyM))} ${esc(l.unit)}${inv ? ` × ${digits(formatTaka(l.price))}` : ""}</div></td>${inv ? `<td class="n">${digits(formatTaka(mulDiv(l.qtyM, l.price, 1000)))}</td>` : ""}</tr>` : `<tr><td>${digits(bn(i + 1))}</td><td>${of(l)}</td><td class="n">${digits(formatQty(l.qtyM))} ${esc(l.unit)}</td>${inv ? `<td class="n">${digits(formatTaka(l.price))}</td><td class="n">${digits(formatTaka(mulDiv(l.qtyM, l.price, 1000)))}</td>` : ""}</tr>`).join("");
+  const units = [...Map.groupBy(b.lines, (l) => l.unit)].map(([u, g]) => `${formatQty(g.reduce((t, l) => t + l.qtyM, 0))} ${u}`).join(", ");
+  const line = (l: string, v: number, c = "") => `<tr class="${c}"><td>${digits(l)}</td><td class="n">${digits(formatTaka(v))}</td></tr>`;
+  return page(`${head(b.factory, inv ? "বিল" : "ডেলিভারি চালান", `<div>নম্বর <b>${digits(bn(b.no))}</b></div><div>${digits(d(b.date))}</div>`)}${b.cancelled ? `<p><span class="void">বাতিল</span></p>` : ""}
+<p class="to">প্রাপক: <b>${esc(b.party.name)}</b>${b.party.address || b.party.phone ? `<br><span class="m">${digits([b.party.address, b.party.phone && bn(b.party.phone)].filter(Boolean).join(" · "))}</span>` : ""}${b.order || b.challan ? `<br><span class="m">${digits([b.order && `অর্ডার ${b.order}`, b.challan && `চালান ${bn(b.challan)}`].filter(Boolean).join(" · "))}</span>` : ""}</p>
+<table class="grid">${s ? "" : `<thead><tr><th>#</th><th>মাল</th><th class="n">পরিমাণ</th>${inv ? `<th class="n">দাম</th><th class="n">টাকা</th>` : ""}</tr></thead>`}${rows}</table>
+${inv ? `<table class="sum"${s ? ' style="width:100%"' : ""}>${b.discount || b.vat ? line("যোগ", b.subtotal!) : ""}${b.discount ? line("ছাড়", -b.discount) : ""}${b.vat ? line(`VAT ${formatQty(b.vatBp! * 10)}%`, b.vat) : ""}${line("মোট", b.total!, "total")}${b.balance && b.balance > 0 && !b.cancelled ? line("আপনার কাছে মোট বাকি", b.balance) : ""}</table>${b.dueDate ? `<p class="m">টাকা দেওয়ার শেষ তারিখ ${digits(d(b.dueDate))}</p>` : ""}` : `<p style="margin-top:6px">মোট <b>${digits(units)}</b></p>${b.vehicle ? `<p>গাড়ি বা বাহক: ${digits(b.vehicle)}</p>` : ""}${b.note ? `<p class="m">${digits(b.note)}</p>` : ""}`}
+${s ? "" : sign("প্রাপকের স্বাক্ষর", "কর্তৃপক্ষের স্বাক্ষর")}`, CSS);
+}
+export interface Quote { factory: Head; no: number; date: string; partyName: string; product: string; unit: string; size: string | null; qtyM: number; price: number; total: number; days: number | null; note: string | null }
+/** ক্রেতার কাগজে খরচ বা লাভ কখনো থাকে না */
+export const quoteHtml = (q: Quote) => page(`${head(q.factory, "কোটেশন", `<div>নম্বর <b>${digits(bn(q.no))}</b></div><div>${digits(d(q.date))}</div>`)}<p class="to">প্রাপক: <b>${esc(q.partyName)}</b></p><p style="margin-bottom:8px">নিচের কাজটির জন্য আমাদের দাম জানাচ্ছি।</p>
+<table class="grid"><thead><tr><th>মাল</th><th class="n">পরিমাণ</th><th class="n">প্রতি ${esc(q.unit)}</th><th class="n">মোট</th></tr></thead><tr><td>${esc(q.product)}${q.size ? `<div class="m">সাইজ ${digits(bn(q.size))}</div>` : ""}</td><td class="n">${digits(formatQty(q.qtyM))} ${esc(q.unit)}</td><td class="n">${digits(formatTaka(q.price))}</td><td class="n">${digits(formatTaka(q.total))}</td></tr></table>
+${q.days ? `<p style="margin-top:8px">এই দাম ${digits(bn(q.days))} দিন পর্যন্ত ঠিক থাকবে।</p>` : ""}${q.note ? `<p style="margin-top:6px">${digits(q.note)}</p>` : ""}${sign("ক্রেতার সম্মতি", "কর্তৃপক্ষের স্বাক্ষর")}`, CSS);

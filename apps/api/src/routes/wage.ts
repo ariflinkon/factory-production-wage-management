@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { addMonths, canMove, formatTaka, mfsNumber, mulDiv, notesNeeded, roundCash } from "@k/core";
 import { bad, conflict, Fail, notFound, route, zDate, zId, zMoney, type Ctx } from "../lib/http.ts";
+import { recordLabour } from "../lib/cost.ts";
 import { balance, balances, defaultAccount, openPeriod, post } from "../lib/ledger.ts";
 import { buildRun, checkPeriod, FINAL } from "../lib/wagerun.ts";
 import { settingsOf } from "../lib/setup.ts";
@@ -76,6 +77,7 @@ async function finalise(x: Ctx, run: Awaited<ReturnType<typeof getRun>>) {
   const cuts = new Map((await x.db.wageCut.findMany({ where: { id: { in: uses.map((u) => u.cutId) } } })).map((c) => [c.id, c]));
   if (slips.some((s) => (wage.get(s.workerId) ?? 0) !== Number(s.prior) || (s.loans as any[]).some((l) => (loans.get(l.id) ?? 0) - l.amount !== l.balanceAfter)) || uses.some((u) => Number(cuts.get(u.cutId)?.left ?? 0) < u.amount))
     throw conflict("খসড়ার পরে অগ্রিম বা বাকি বদলেছে। খসড়ায় ফেরত দিয়ে আবার হিসাব করুন।", "Advances or dues changed after the draft. Send it back and recalculate.", "STALE");
+  await openPeriod(x, run.to); await recordLabour(x, run, slips);
   const r = { date: run.to, refType: "WageSlip", runId: run.id };
   await post(x.db, x.me.memberId, slips.flatMap((s) => [
     { ...r, refId: s.id, book: "wage" as const, subjectId: s.workerId, amount: Number(s.gross) - Number(s.cuts), kind: "slip", note: run.name },

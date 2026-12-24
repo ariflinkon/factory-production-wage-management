@@ -6,5 +6,6 @@ api.use("*", async (c, next) => { if (Number(c.req.header("content-length") ?? 0
 await import("./routes/auth.ts"); await import("./routes/master.ts"); await import("./routes/workers.ts"); await import("./routes/attendance.ts"); await import("./routes/work.ts"); await import("./routes/wage.ts");
 await import("./routes/docs.ts"); await import("./routes/public.ts"); await import("./routes/importer.ts"); await import("./routes/overview.ts"); await import("./routes/hub.ts"); await import("./routes/account.ts"); await import("./routes/admin.ts"); await import("./routes/demo.ts");
 await import("./routes/parties.ts"); await import("./routes/orders.ts"); await import("./routes/lots.ts"); await import("./routes/stock.ts"); await import("./routes/shopfloor.ts");
+await import("./routes/sales.ts"); await import("./routes/cash.ts"); await import("./routes/costing.ts"); await import("./routes/reports.ts");
 api.onError((e, c) => onError(e, c) as any);
 export { api, config };

@@ -14,19 +14,19 @@ const past = async (x: Ctx, date: string) => { if (date > x.today) throw bad("�
 /** ---------- গুদাম ও মাল ---------- */
 route("get", "/api/warehouses", { perm: ["stock.read", "stock.request"] }, (x) => x.db.warehouse.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } }));
 const zWh = z.object({ name, unitId: zId.nullish(), active: z.boolean().default(true) });
-route("post", "/api/warehouses", { perm: "stock.write", body: zWh }, async (x) => { const r = await x.db.warehouse.create({ data: x.body as any }); await x.audit("create", "Warehouse", r.id, null, x.body); return r; });
-route("put", "/api/warehouses/:id", { perm: "stock.write", body: zWh.partial() }, async (x) => {
+route("post", "/api/warehouses", { perm: "stock.write", feature: "production", body: zWh }, async (x) => { const r = await x.db.warehouse.create({ data: x.body as any }); await x.audit("create", "Warehouse", r.id, null, x.body); return r; });
+route("put", "/api/warehouses/:id", { perm: "stock.write", feature: "production", body: zWh.partial() }, async (x) => {
   if (x.body.active === false) { const g = await x.db.stockMove.groupBy({ by: ["materialId"], where: { warehouseId: x.p.id! }, _sum: { qtyM: true } }) as any[]; if (g.some((r) => Number(r._sum.qtyM) !== 0)) throw conflict("এই গুদামে এখনো মাল আছে। আগে অন্য গুদামে সরান।", "This store still has stock. Move it first."); }
   const r = await x.db.warehouse.update({ where: { id: x.p.id! }, data: x.body }); await x.audit("update", "Warehouse", r.id, null, x.body); return r;
 });
 /** conversions: ১ রোল = perM/1000 গজ। সব হিসাব মূল এককে, রূপান্তর শুধু লেখার সুবিধা। */
 const zMaterial = z.object({ name, unit: z.string().trim().min(1, "একক লিখুন।").max(20), lowM: zQty.default(0), perishable: z.boolean().default(false), conversions: z.array(z.object({ unit: z.string().trim().min(1).max(20), perM: zPos })).max(6).default([]), active: z.boolean().default(true) });
 route("get", "/api/materials", { perm: ["stock.read", "stock.request"] }, (x) => x.db.material.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, unit: true, conversions: true, perishable: true, lowM: true, active: true } }));
-route("post", "/api/materials", { perm: "stock.write", body: zMaterial }, async (x) => {
+route("post", "/api/materials", { perm: "stock.write", feature: "production", body: zMaterial }, async (x) => {
   if (await x.db.material.count({ where: { name: x.body.name, active: true } })) throw conflict("এই নামে মাল আগেই আছে।", "This material already exists.");
   const r = await x.db.material.create({ data: x.body as any }); await x.audit("create", "Material", r.id, null, x.body); return r;
 });
-route("put", "/api/materials/:id", { perm: "stock.write", body: zMaterial.partial() }, async (x) => {
+route("put", "/api/materials/:id", { perm: "stock.write", feature: "production", body: zMaterial.partial() }, async (x) => {
   const old = await x.db.material.findUnique({ where: { id: x.p.id! } }); if (!old) throw notFound();
   if (x.body.unit && x.body.unit !== old.unit && (await x.db.stockMove.count({ where: { materialId: old.id } }))) throw conflict("এই মালের হিসাব শুরু হয়ে গেছে, তাই একক বদলানো যাবে না। নতুন নামে মাল যোগ করুন।", "The unit cannot change once stock has moved.");
   const r = await x.db.material.update({ where: { id: old.id }, data: x.body as any }); await x.audit("update", "Material", r.id, old, x.body); return r;
@@ -55,7 +55,7 @@ route("get", "/api/stock/moves", { perm: "stock.read", q: z.object({ materialId:
 
 /** ---------- কেনা ও আসা ---------- */
 const zIn = z.object({ materialId: zId, qtyM: zPos, value: zMoney.nullish(), batch: z.string().trim().max(40).nullish(), expiry: zDate.nullish() });
-route("post", "/api/stock/purchase", { perm: "stock.write", body: z.object({ id: zId, kind: z.enum(["purchase", "opening"]).default("purchase"), partyId: zId.nullish(), warehouseId: zId, date: zDate, lines: z.array(zIn).min(1, "কোন মাল এল লিখুন।").max(60), paid: zMoney.default(0), accountId: zId.nullish(), note: z.string().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
+route("post", "/api/stock/purchase", { perm: "stock.write", feature: "production", body: z.object({ id: zId, kind: z.enum(["purchase", "opening"]).default("purchase"), partyId: zId.nullish(), warehouseId: zId, date: zDate, lines: z.array(zIn).min(1, "কোন মাল এল লিখুন।").max(60), paid: zMoney.default(0), accountId: zId.nullish(), note: z.string().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
   const b = x.body, price = x.can("stock.price");
   await past(x, b.date);
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
@@ -90,7 +90,7 @@ route("get", "/api/stock/unpriced", { perm: "stock.price" }, async (x) => {
     WHERE s."factoryId" = current_factory() AND s."flags" @> '["no_price"]' AND NOT EXISTS (SELECT 1 FROM "StockMove" c WHERE c."factoryId" = current_factory() AND c."correctsId" = s."id") ORDER BY s."date"`;
   return rows;
 });
-route("post", "/api/stock/moves/:id/price", { perm: "stock.price", body: z.object({ value: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), partyId: zId.nullish() }) }, async (x) => {
+route("post", "/api/stock/moves/:id/price", { perm: "stock.price", feature: "production", body: z.object({ value: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), partyId: zId.nullish() }) }, async (x) => {
   const m = await x.db.stockMove.findUnique({ where: { id: x.p.id! } });
   if (!m || !(m.flags as string[]).includes("no_price")) throw notFound();
   if (x.me.role === "manager") x.need("sales.write");
@@ -114,7 +114,7 @@ route("post", "/api/stock/moves/:id/price", { perm: "stock.price", body: z.objec
   await x.audit("price", "StockMove", m.id, null, x.body);
 });
 /** ক্রেতার দেওয়া মাল (job work): আলাদা স্টক, দাম শূন্য, নিজের খরচে নয় */
-route("post", "/api/stock/party-in", { perm: "stock.write", body: z.object({ id: zId, partyId: zId, warehouseId: zId, date: zDate, back: z.boolean().default(false), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60) }) }, async (x) => {
+route("post", "/api/stock/party-in", { perm: "stock.write", feature: "production", body: z.object({ id: zId, partyId: zId, warehouseId: zId, date: zDate, back: z.boolean().default(false), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60) }) }, async (x) => {
   const b = x.body; await past(x, b.date);
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
   for (const l of b.lines) if (b.back) await takeOut(x, { ...l, warehouseId: b.warehouseId, date: b.date, kind: "party_back", owned: false, partyId: b.partyId, refId: b.id });
@@ -123,7 +123,7 @@ route("post", "/api/stock/party-in", { perm: "stock.write", body: z.object({ id:
 });
 
 /** ---------- দেওয়া, ফেরত, গোনা ---------- */
-route("post", "/api/stock/issue", { perm: "stock.write", body: z.object({ id: zId, date: zDate, warehouseId: zId, lotId: zId.nullish(), workerId: zId.nullish(), owned: z.boolean().default(true), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1, "কোন মাল দেবেন লিখুন।").max(60), requestIds: z.array(zId).default([]), reason: z.string().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
+route("post", "/api/stock/issue", { perm: "stock.write", feature: "production", body: z.object({ id: zId, date: zDate, warehouseId: zId, lotId: zId.nullish(), workerId: zId.nullish(), owned: z.boolean().default(true), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1, "কোন মাল দেবেন লিখুন।").max(60), requestIds: z.array(zId).default([]), reason: z.string().max(200).nullish(), confirm: z.boolean().default(false) }) }, async (x) => {
   const b = x.body; await past(x, b.date);
   if (!b.lotId && !b.workerId) throw bad("কোন লটে বা কোন কারিগরকে দেবেন বাছুন।", "Choose a lot or a worker.");
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
@@ -139,7 +139,7 @@ route("post", "/api/stock/issue", { perm: "stock.write", body: z.object({ id: zI
   await x.audit("issue", "Stock", b.id, null, { lotId: b.lotId, workerId: b.workerId, lines: b.lines, flags });
   return { id: b.id, ...(x.can("stock.price") ? { value } : {}) };
 });
-route("post", "/api/stock/return", { perm: "stock.write", body: z.object({ id: zId, date: zDate, warehouseId: zId, lotId: zId.nullish(), workerId: zId.nullish(), owned: z.boolean().default(true), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60), reason: z.string().max(200).nullish() }) }, async (x) => {
+route("post", "/api/stock/return", { perm: "stock.write", feature: "production", body: z.object({ id: zId, date: zDate, warehouseId: zId, lotId: zId.nullish(), workerId: zId.nullish(), owned: z.boolean().default(true), lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60), reason: z.string().max(200).nullish() }) }, async (x) => {
   const b = x.body; await past(x, b.date);
   if (!b.lotId && !b.workerId) throw bad("কোন লট বা কারিগর থেকে ফেরত এল বাছুন।", "Choose a lot or a worker.");
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
@@ -152,7 +152,7 @@ route("post", "/api/stock/return", { perm: "stock.write", body: z.object({ id: z
   await x.audit("return", "Stock", b.id, null, b);
   return { id: b.id };
 });
-route("post", "/api/stock/transfer", { perm: "stock.write", body: z.object({ id: zId, date: zDate, from: zId, to: zId, lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60) }) }, async (x) => {
+route("post", "/api/stock/transfer", { perm: "stock.write", feature: "production", body: z.object({ id: zId, date: zDate, from: zId, to: zId, lines: z.array(z.object({ materialId: zId, qtyM: zPos })).min(1).max(60) }) }, async (x) => {
   const b = x.body; await past(x, b.date);
   if (b.from === b.to) throw bad("দুটি আলাদা গুদাম বাছুন।", "Choose two different stores.");
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
@@ -161,7 +161,7 @@ route("post", "/api/stock/transfer", { perm: "stock.write", body: z.object({ id:
   await x.audit("transfer", "Stock", b.id, null, b);
 });
 /** হাতে গুনে মেলানো: পার্থক্য হলে কারণ লাগবে */
-route("post", "/api/stock/count", { perm: "stock.write", body: z.object({ id: zId, date: zDate, warehouseId: zId, lines: z.array(z.object({ materialId: zId, countedM: zQty, reason: z.string().trim().max(200).nullish() })).min(1).max(300) }) }, async (x) => {
+route("post", "/api/stock/count", { perm: "stock.write", feature: "production", body: z.object({ id: zId, date: zDate, warehouseId: zId, lines: z.array(z.object({ materialId: zId, countedM: zQty, reason: z.string().trim().max(200).nullish() })).min(1).max(300) }) }, async (x) => {
   const b = x.body; await past(x, b.date);
   if (await x.db.stockMove.count({ where: { refId: b.id } })) return { id: b.id, again: true };
   await lockMaterials(x.db, b.lines.map((l) => l.materialId)); const out = [];
@@ -177,11 +177,11 @@ route("post", "/api/stock/count", { perm: "stock.write", body: z.object({ id: zI
   return { id: b.id, changed: out };
 });
 /** নষ্ট মাল, এবং ঝুট বা ভাঙারি বিক্রি। বিক্রির টাকা ক্যাশে বা ক্রেতার বাকিতে। */
-route("post", "/api/stock/waste", { perm: "stock.write", body: z.object({ id: zId, date: zDate, warehouseId: zId, materialId: zId, qtyM: zPos, reason: z.string().trim().min(1, "কারণ লিখুন।").max(200) }) }, async (x) => {
+route("post", "/api/stock/waste", { perm: "stock.write", feature: "production", body: z.object({ id: zId, date: zDate, warehouseId: zId, materialId: zId, qtyM: zPos, reason: z.string().trim().min(1, "কারণ লিখুন।").max(200) }) }, async (x) => {
   const b = x.body; await past(x, b.date); if (await x.db.stockMove.count({ where: { refId: b.id } })) return { again: true };
   await takeOut(x, { ...b, kind: "waste", refId: b.id }); await x.audit("waste", "Stock", b.id, null, b);
 });
-route("post", "/api/stock/scrap", { perm: "sales.write", body: z.object({ id: zId, date: zDate, what: z.string().trim().min(1, "কী বিক্রি হলো লিখুন।").max(120), amount: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), accountId: zId.nullish(), partyId: zId.nullish(), credit: z.boolean().default(false), materialId: zId.nullish(), warehouseId: zId.nullish(), qtyM: zQty.default(0) }) }, async (x) => {
+route("post", "/api/stock/scrap", { perm: "sales.write", feature: "production", body: z.object({ id: zId, date: zDate, what: z.string().trim().min(1, "কী বিক্রি হলো লিখুন।").max(120), amount: zMoney.min(1, "টাকার অঙ্ক লিখুন।"), accountId: zId.nullish(), partyId: zId.nullish(), credit: z.boolean().default(false), materialId: zId.nullish(), warehouseId: zId.nullish(), qtyM: zQty.default(0) }) }, async (x) => {
   const b = x.body; await past(x, b.date); if (await x.db.ledgerEntry.count({ where: { refType: "Scrap", refId: b.id } })) return { again: true };
   if (b.credit && !b.partyId) throw bad("বাকিতে দিলে কাকে দিলেন বাছুন।", "Choose the buyer for a credit sale.");
   if (b.materialId && b.warehouseId && b.qtyM) await takeOut(x, { materialId: b.materialId, warehouseId: b.warehouseId, qtyM: b.qtyM, date: b.date, kind: "scrap", refId: b.id, reason: b.what, partyId: b.partyId });
@@ -191,7 +191,7 @@ route("post", "/api/stock/scrap", { perm: "sales.write", body: z.object({ id: zI
 });
 route("get", "/api/stock/scrap", { perm: "sales.read" }, async (x) => (await x.db.ledgerEntry.findMany({ where: { refType: "Scrap" }, orderBy: { date: "desc" }, take: 100 })).map((r) => ({ id: r.id, refId: r.refId, date: r.date, what: r.note, amount: r.amount, credit: r.book === "party", corrects: !!r.correctsId })));
 /** ভুল কাগজ বাতিল: মোছা হয় না, উল্টো লেখা হয় */
-route("post", "/api/stock/docs/:id/undo", { perm: "stock.write", body: z.object({ reason: z.string().trim().min(1, "কারণ লিখুন।").max(200) }) }, async (x) => {
+route("post", "/api/stock/docs/:id/undo", { perm: "stock.write", feature: "production", body: z.object({ reason: z.string().trim().min(1, "কারণ লিখুন।").max(200) }) }, async (x) => {
   if (!["owner", "manager"].includes(x.me.role)) x.need("rate.propose");
   const rows = await x.db.stockMove.findMany({ where: { refId: x.p.id! } });
   if (!rows.length) throw notFound();
@@ -212,12 +212,12 @@ route("get", "/api/stock/requests", { perm: ["stock.request", "stock.read"], q: 
   const mats = new Map((await x.db.material.findMany({ select: { id: true, name: true, unit: true } })).map((m) => [m.id, m])), lots = new Map((await x.db.lot.findMany({ where: { id: { in: list.map((l) => l.lotId).filter(Boolean) as string[] } }, select: { id: true, code: true } })).map((l) => [l.id, l.code]));
   return list.map((r) => ({ ...r, material: mats.get(r.materialId)?.name, unit: mats.get(r.materialId)?.unit, lot: r.lotId && lots.get(r.lotId) }));
 });
-route("post", "/api/stock/requests", { perm: "stock.request", body: z.object({ materialId: zId, lotId: zId.nullish(), qtyM: zPos }) }, async (x) => {
+route("post", "/api/stock/requests", { perm: "stock.request", feature: "production", body: z.object({ materialId: zId, lotId: zId.nullish(), qtyM: zPos }) }, async (x) => {
   const m = await x.db.material.findUnique({ where: { id: x.body.materialId } }); if (!m) throw notFound();
   const r = await x.db.stockRequest.create({ data: { ...x.body, by: x.me.memberId, byName: x.me.name } as any });
   await notify(x, ["storekeeper", "manager", "owner"], "stock", "মাল চেয়েছে", `${x.me.name}: ${m.name} ${formatQty(x.body.qtyM)} ${m.unit}`, "/materials?tab=asked"); return r;
 });
-route("post", "/api/stock/requests/:id/refuse", { perm: "stock.write" }, async (x) => { const r = await x.db.stockRequest.updateMany({ where: { id: x.p.id!, status: "asked" }, data: { status: "refused" } }); if (!r.count) throw notFound(); await x.audit("refuse", "StockRequest", x.p.id!); });
+route("post", "/api/stock/requests/:id/refuse", { perm: "stock.write", feature: "production" }, async (x) => { const r = await x.db.stockRequest.updateMany({ where: { id: x.p.id!, status: "asked" }, data: { status: "refused" } }); if (!r.count) throw notFound(); await x.audit("refuse", "StockRequest", x.p.id!); });
 /** চালু অর্ডার ও লটে আরও কত মাল লাগবে, আর হাতে যা আছে তা বাদে কত কিনতে হবে */
 export async function materialNeed(x: Ctx, orderId?: string) {
   const orders = await x.db.order.findMany({ where: orderId ? { id: orderId } : { status: { in: ["confirmed", "production", "part_delivered"] }, jobWork: false } }), oid = orders.map((o) => o.id);
@@ -240,7 +240,7 @@ route("get", "/api/bom", { perm: ["production.read"], q: z.object({ productId: z
   const lots = await x.db.lot.groupBy({ by: ["bomVersionId"], where: { productId: x.q.productId, status: { in: ["created", "running", "paused"] } }, _count: true }) as any[], seen = new Set<string>();
   return list.map((b) => { const k = b.size ?? "", latest = !seen.has(k); seen.add(k); return { ...b, latest, running: lots.find((l) => l.bomVersionId === b.id)?._count ?? 0, lines: linesOf(b).map((l) => { const m = mats.get(l.materialId), h = now?.get(l.materialId); return { ...l, name: m?.name, unit: m?.unit, ...(now ? { costPer1000: h && h.qtyM > 0 ? mulDiv(h.value, bomNeed(l, 1_000_000, b.wasteBp), h.qtyM) : null } : {}) }; }) }; });
 });
-route("post", "/api/bom", { perm: "production.write", body: zBom }, async (x) => {
+route("post", "/api/bom", { perm: "production.write", feature: "production", body: zBom }, async (x) => {
   if (new Set(x.body.lines.map((l) => l.materialId)).size < x.body.lines.length) throw bad("একই মাল দুবার আছে। এক লাইনে লিখুন।", "The same material appears twice.");
   const p = await x.db.product.findUnique({ where: { id: x.body.productId } }); if (!p) throw notFound();
   const last = await x.db.bomVersion.aggregate({ where: { productId: p.id, size: x.body.size ?? null }, _max: { version: true } });

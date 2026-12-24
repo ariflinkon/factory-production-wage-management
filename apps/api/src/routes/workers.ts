@@ -236,6 +236,7 @@ route("post", "/api/workers/:id/leave-job", { perm: "wage.approve", body: z.obje
     { ...r, refId: row.id, book: "wage", subjectId: id, amount: -s.advanceCut, kind: "instalment", note: "অগ্রিম কর্তন" },
     ...cuts.map((l) => ({ ...r, refId: row.id, book: "advance" as const, subjectId: l.id, amount: -l.a, kind: "instalment" })),
   ]);
+  if (s.leaveAmount + s.benefit.amount) await x.db.labourShare.create({ data: { workerId: id, date: x.body.date, amount: s.leaveAmount + s.benefit.amount } as any });
   if (x.body.pay && s.net > 0) {
     const accountId = await defaultAccount(x.db);
     const p = await x.db.wagePayment.create({ data: { workerId: id, date: x.body.date, amount: s.net, method: x.body.method, accountId, by } as any });

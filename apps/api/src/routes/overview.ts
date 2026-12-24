@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { addDays, daysBetween, deliveryRisk, earnFromWork, mulDiv, weekStartOf, workingDays } from "@k/core";
-import { notFound, route, zDate, zId, type Ctx } from "../lib/http.ts";
+import { hasFeature, notFound, route, zDate, zId, type Ctx } from "../lib/http.ts";
 import { rateCards } from "../lib/work.ts";
 import { settingsOf } from "../lib/setup.ts";
+import { balances } from "../lib/ledger.ts";
+import { ageing } from "./sales.ts";
 import { wageForecast } from "./wage.ts";
 import { teamWhere } from "./workers.ts";
 
@@ -84,6 +86,11 @@ route("get", "/api/dashboard", {}, async (x) => {
     out.lots = { running: lots.filter((l) => l.status === "running").length, stuck: stuck.map((l) => ({ id: l.id, code: l.code, product: l.product, since: l.since, status: l.status, reason: l.pauseReason, step: l.steps.find((s) => s.stepId === l.at)?.name })) };
     if (x.can("sales.read")) out.orders = (await orderRisk(x)).slice(0, 6);
     if (x.can("stock.read")) { const s = await stockNow(x); out.low = (await x.db.material.findMany({ where: { active: true, lowM: { gt: 0 } } })).filter((m) => (s.get(m.id)?.qtyM ?? 0) <= Number(m.lowM)).map((m) => ({ id: m.id, name: m.name, unit: m.unit, qtyM: s.get(m.id)?.qtyM ?? 0, lowM: m.lowM })); }
+  }
+  if (f.mode === "full" && hasFeature(x.features, "costing")) {
+    const on = ((await x.db.factory.findUniqueOrThrow({ where: { id: x.me.factoryId }, select: { modules: true } })).modules ?? []) as string[];
+    if (on.includes("sales") && x.can("sales.read")) { const d = await ageing(x); out.dues = { total: d.filter((r) => r.balance > 0).reduce((s, r) => s + r.balance, 0), late: d.reduce((s, r) => s + r.late, 0) }; }
+    if (on.includes("cash") && x.can("cash.read")) out.cash = { total: [...(await balances(x.db, "cash")).values()].reduce((s, v) => s + v, 0), cheques: await x.db.cheque.count({ where: { status: "pending", date: { lte: addDays(x.today, 2) } } }) };
   }
   return out;
 });
