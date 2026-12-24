@@ -54,6 +54,7 @@ route("post", "/api/runs/:id/move", { perm: "wage.read", body: z.object({ to: z.
   const run = await getRun(x), to = x.body.to;
   x.need(NEED[to]);
   if (!canMove("wage", run.status, to)) throw conflict("এই অবস্থা থেকে ওখানে নেওয়া যায় না। পেজ নতুন করে দেখুন।", "That change is not allowed from here.", "BAD_STATE");
+  if ((to === "checked" || to === "approved") && !(await x.db.wageSlip.count({ where: { runId: run.id } }))) throw bad("এই মেয়াদে কারও মজুরি নেই। হিসাবটি বাতিল করে ঠিক মেয়াদ বেছে নিন।", "No one has wages in this period. Cancel this run and pick the right period.");
   if (to === "draft" && !x.body.reason) throw bad("কেন ফেরত দিচ্ছেন লিখুন।", "Say why it goes back.");
   if (to === "cancelled") {
     await x.db.workEntry.updateMany({ where: { runId: run.id, status: "in_wage" }, data: { status: "approved", runId: null } });

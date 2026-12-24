@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { APP, appIn, btn, owner, setup, webIn } from "./kit.ts";
+import { APP, appIn, btn, owner, setup, WEB, webIn } from "./kit.ts";
 /** সেটআপ থেকে মজুরি পরিশোধ ও স্লিপ, শুধু পর্দা চেপে */
 async function whole(p: Page) {
   await setup(p); await btn(p, "সেটআপ শেষ").click();
@@ -82,4 +82,11 @@ test("T12 চ্যানেল বন্ধ: চিহ্ন নেই; লো�
   expect(await op.locator('img[src*="gecko" i]').count()).toBe(0);
   await ap.goto("/admin#switches"); await expect(ap.getByText("সেট করা হয়নি").first()).toBeVisible();
   await oc.close(); await ac.close();
+});
+test("ধীর নেটে শ্রমিকের তালিকা দেরিতে এলেও বেছে নেওয়া মেয়াদ বদলায় না", async ({ page }) => {
+  const o = await owner("cloud"); await webIn(page, o.id); await setup(page);
+  await page.route("**/api/workers", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  const late = page.waitForResponse((r) => r.url().endsWith("/api/workers"));
+  await page.goto(`${WEB}/wages?new=1`); const now = btn(page, /আজ পর্যন্ত/); await now.click();
+  await late; await page.waitForTimeout(300); await expect(now).toHaveAttribute("aria-pressed", "true");
 });

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { KanbanSquare, Plus, ScanLine } from "lucide-react";
 import { addDays } from "@k/core";
 import { Button, day, Dialog, Empty, Field, Input, n, NumberInput, Qty, qtyText, Select, t, Tabs, Tag, toast } from "@k/ui";
-import { call, fail } from "@/lib/api";
+import { call } from "@/lib/api";
 import { Show, todayDhaka, useBusy, useCan, useGet, useMe } from "@/lib/hooks";
 import { moduleOn } from "@/lib/nav";
 import { ago, fold, Page, SearchBox, useGo } from "@/lib/page";
