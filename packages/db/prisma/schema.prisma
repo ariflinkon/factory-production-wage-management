@@ -990,6 +990,7 @@ model StockMove {
   qtyM        BigInt
   value       BigInt   @default(0)
   lotId       String?  @db.Uuid
+  workerId    String?  @db.Uuid
   partyId     String?  @db.Uuid
   owned       Boolean  @default(true)
   batch       String?
@@ -1026,7 +1027,7 @@ model BomVersion {
   size      String?
   version   Int
   lines     Json
-  wastePct  Int      @default(0)
+  wasteBp   Int      @default(0)
   note      String?
   createdAt DateTime @default(now())
 
@@ -1047,6 +1048,7 @@ model SubJob {
   goodM     BigInt   @default(0)
   rejectM   BigInt   @default(0)
   lostM     BigInt   @default(0)
+  billed    BigInt   @default(0)
   status    String   @default("sent")
   materials Json     @default("[]")
   createdAt DateTime @default(now())

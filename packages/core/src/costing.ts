@@ -36,3 +36,7 @@ export function deliveryRisk(i: { remaining: number; dailyAvg: number; workingDa
   const needDays = Math.ceil(i.remaining / i.dailyAvg);
   return { needDays, late: needDays > i.workingDaysLeft };
 }
+export interface BomLine { materialId: string; qtyM: number; per: number }
+/** `per` পিসে qtyM লাগে (আঠার মতো সামান্য মাল ১০০ পিসে লেখা যায়), সঙ্গে স্বাভাবিক অপচয় (১/১০০ শতাংশে) */
+export const bomNeed = (l: Pick<BomLine, "qtyM" | "per">, piecesM: number, wasteBp = 0): number =>
+  divRound(BigInt(l.qtyM) * BigInt(piecesM) * BigInt(10_000 + wasteBp), BigInt(l.per) * 10_000_000n);

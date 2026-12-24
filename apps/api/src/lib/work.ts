@@ -33,8 +33,10 @@ export async function stepTotals(tx: Tx, lotId: string, stepId: string) {
   const of = (k: string[]) => g.filter((r) => k.includes(r.kind)).reduce((a, r) => ({ good: a.good + Number(r._sum.goodM ?? 0), reject: a.reject + Number(r._sum.rejectM ?? 0), repair: a.repair + Number(r._sum.repairM ?? 0) }), { good: 0, reject: 0, repair: 0 });
   const all = of(["work", "correction", "repair"]), main = of(["work", "correction"]);
   const sub = await tx.subJob.aggregate({ where: { lotId, stepId, direction: "out" }, _sum: { goodM: true, rejectM: true, lostM: true } });
+  // বাইরে পাঠানো, এখনো না ফেরা পিসও ব্যবহৃত; নইলে একই পিস ভেতরেও লেখা যেত
+  const away = Number((await tx.subJob.aggregate({ where: { lotId, stepId, direction: "out" }, _sum: { qtyM: true } }))._sum.qtyM ?? 0);
   const s = { good: Number(sub._sum.goodM ?? 0), bad: Number(sub._sum.rejectM ?? 0) + Number(sub._sum.lostM ?? 0) };
-  return { good: all.good + s.good, used: main.good + main.reject + main.repair + s.good + s.bad, reject: all.reject + s.bad, waitingRepair: main.repair - of(["repair"]).good - of(["repair"]).reject };
+  return { good: all.good + s.good, used: main.good + main.reject + main.repair + away, reject: all.reject + s.bad, waitingRepair: main.repair - of(["repair"]).good - of(["repair"]).reject };
 }
 export async function previousStep(tx: Tx, productId: string, stepId: string): Promise<string | null> {
   const steps = await tx.productStep.findMany({ where: { productId }, orderBy: { seq: "asc" } });

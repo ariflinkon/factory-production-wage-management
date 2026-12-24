@@ -26,16 +26,19 @@ export async function slipDocs(x: Pick<Ctx, "db" | "me">, where: object): Promis
 export type Paper = "a4" | "a5" | "58" | "80";
 export async function slipFile(list: SlipDoc[], size: Paper, as = "pdf"): Promise<Response> {
   if (!list.length) throw notFound();
-  const html = slipsHtml(list, size);
+  return printFile(slipsHtml(list, size), size, as, "slip");
+}
+/** A4/A5 হলে PDF; ৫৮/৮০ mm রোলে PDF, ছবি বা thermal প্রিন্টারের raster */
+export async function printFile(html: string, size: Paper, as: string, name: string): Promise<Response> {
   if (size === "58" || size === "80") {
     const mm = Number(size) as 58 | 80;
     if (as === "png") return new Response((await png(html, mm)) as any, { headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" } });
     if (as === "escpos") return new Response((await escpos(html, mm)) as any, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "private, no-store" } });
-    return pdfResponse(await roll(html, mm), "slip");
+    return pdfResponse(await roll(html, mm), name);
   }
-  return pdfResponse(await pdf(html, { format: size === "a5" ? "A5" : "A4", numbers: false }), "slip");
+  return pdfResponse(await pdf(html, { format: size === "a5" ? "A5" : "A4", numbers: false }), name);
 }
-const zPaper = z.object({ size: z.enum(["a4", "a5", "58", "80"]).default("a4"), as: z.enum(["pdf", "png", "escpos"]).default("pdf"), ids: z.string().max(8000).optional() });
+export const zPaper = z.object({ size: z.enum(["a4", "a5", "58", "80"]).default("a4"), as: z.enum(["pdf", "png", "escpos"]).default("pdf"), ids: z.string().max(8000).optional() });
 route("get", "/api/runs/:id/slips", { perm: "wage.read", q: zPaper }, async (x) => { const list = await slipDocs(x, { runId: x.p.id!, ...(x.q.ids ? { id: { in: x.q.ids.split(",") } } : {}) }); return new After(() => slipFile(list, x.q.size, x.q.as)); });
 route("get", "/api/slips/:id/file", { perm: "wage.read", q: zPaper }, async (x) => { const list = await slipDocs(x, { id: x.p.id! }); return new After(() => slipFile(list, x.q.size, x.q.as)); });
 route("get", "/api/runs/:id/sign-sheet", { perm: "wage.read" }, async (x) => {
