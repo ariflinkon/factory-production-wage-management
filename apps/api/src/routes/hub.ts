@@ -2,6 +2,8 @@
 import { api, parse } from "../lib/http.ts";
 import { z } from "zod";
 import { db } from "../lib/db.ts";
+import { config } from "../lib/config.ts";
+import { platformSetting, publicBrand } from "../lib/platform.ts";
 import { applyAccess, fromHub, refreshAccess } from "../lib/geckox.ts";
 import { createFactory } from "../lib/setup.ts";
 import { TEMPLATES } from "../lib/templates.ts";
@@ -25,3 +27,8 @@ api.post("/site/setup/save", async (c) => {
 });
 api.post("/site/access-changed", async (c) => { const d = parse(z.object({ user: z.number() }).loose(), await fromHub(c)), f = await owner(d); if (f) await refreshAccess(f.id, true).catch(() => undefined); return c.json({ ok: true }); });
 api.post("/site/sign-out", async (c) => { const d = await fromHub(c), o = await db.platform.ownerAccount.findUnique({ where: { externalId: String(d.user) } }); if (o) await db.platform.session.updateMany({ where: { ownerId: o.id, revokedAt: null }, data: { revokedAt: new Date() } }); return c.json({ ok: true }); });
+/** GeckoX-এর login পাতা ও ইমেইল আমাদের নাম, লোগো ও রঙে দেখায়। mail PNG হতে হয়, কারণ ইমেইলে SVG দেখায় না। */
+api.post("/site/face", async (c) => {
+  await fromHub(c); const b = await publicBrand(), raw = await platformSetting("brand"), at = (p: string | null) => p && config.appUrl + p;
+  return c.json({ name: b.name, name_en: b.nameEn, pictures: { light: at(b.logoLight), dark: at(b.logoDark), icon: at(b.icon), favicon: at(b.favicon), mail: raw.logoLight?.mime === "image/png" ? at(b.logoLight) : null }, colours: { main: b.color, accent: "#f28c4b", deep: "#263340", ground: "#f4f5f6", ink: "#1a2027" } });
+});

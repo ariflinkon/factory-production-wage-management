@@ -64,7 +64,7 @@ docker compose run --rm --entrypoint node backup scripts/migrate-down.mjs 0007_u
 1. **GeckoX-License-Panel:** database backup, branch merge ও deploy, database update চালান। ১৫টি প্ল্যান আসবে।
 2. **GeckoX-Business-Hub:** backup, branch merge ও deploy, `php artisan migrate`। `.env`-এ `KARKHANA_URL` ও `KARKHANA_TOOL_SECRET` (আমাদের `GECKOX_TOOL_SECRET`-এর সমান)।
 3. আমাদের সুপার অ্যাডমিনে দাম সেভ করুন। ১০ মিনিটের মধ্যে GeckoX-এ দাম আসে। তাড়া থাকলে `php artisan geckox:tool-prices`।
-4. GeckoX অ্যাডমিনে পণ্যের লেখা দেখে "চালু" করুন।
+4. GeckoX অ্যাডমিনে পণ্যের লেখা দেখে "চালু" করুন। login পাতা ও ইমেইল নিজে থেকেই আমাদের নাম, লোগো ও রঙে দেখায় (সুপার অ্যাডমিনের "ব্র্যান্ড" থেকে)।
 5. নিজের account দিয়ে ট্রায়াল, তারপর সবচেয়ে ছোট প্যাকেজ কিনে একবার পুরো পথ দেখুন।
 
 শ্রমিকের নতুন মাপ (যেমন ৭৫) দামের ছকে যোগ করার আগে License Panel-এ `mobile-75`, `cloud-75`, `both-75` প্ল্যান বানাতে হবে, নইলে GeckoX বিক্রি করলেও লাইসেন্স দিতে পারবে না।

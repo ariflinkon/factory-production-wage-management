@@ -71,6 +71,8 @@ describe("প্যাকেজ, দাম ও সুপার অ্যাড�
     for (let i = 0; i < 2; i++) expect((await post("/site/setup/save", { user, access, answers: { company: "আল আমিন সুজ", kind: "shoe" } })).status).toBe(200);
     expect(await (await post("/site/setup", { user, access })).json()).toEqual({ ready: true });
     expect((await api.request("/site/setup", { method: "POST", body: "{}" })).status).toBe(401);
+    const face = await (await post("/site/face", {})).json() as any; expect([face.name_en, face.pictures.light === null || face.pictures.light.startsWith("http"), face.colours.main]).toEqual([expect.any(String), true, expect.stringMatching(/^#[0-9a-f]{6}$/i)]);
+    expect((await api.request("/site/face", { method: "POST", body: "{}" })).status).toBe(401);
     const f = await db.platform.factory.findUniqueOrThrow({ where: { ownerExternalId: String(user) } });
     expect((await db.platform.subscription.findUniqueOrThrow({ where: { factoryId: f.id } })).package).toBe("both"); // ট্রায়ালে দুটোই
     await applyAccess(f.id, hub.access("cloud") as any);
