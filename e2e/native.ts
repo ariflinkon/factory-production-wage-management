@@ -3,18 +3,18 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { connect, createServer, type Socket } from "node:net";
-import { _android, expect, type AndroidDevice, type Page } from "@playwright/test";
+import { _android, expect, type AndroidDevice, type AndroidWebView, type Page } from "@playwright/test";
 import { btn, owner, setup, WEB } from "./kit.ts";
 const PKG = "app.karkhana.mojuri.test", adb = (...a: string[]) => execFileSync("adb", a, { encoding: "utf8" });
 const server = spawn("node", ["--import", "tsx", "e2e/server.ts"], { stdio: "inherit" });
 const step = (s: string) => console.log("✓ " + s);
 const within = (file: string) => adb("shell", "run-as", PKG, "sh", "-c", `'${file}'`);
-let device: AndroidDevice;
+let device: AndroidDevice, view: AndroidWebView;
 // ফোনের "নেট": শুধু adb reverse সরালে আগে থেকে খোলা সংযোগ দিয়ে তথ্য চলে যায়, তাই মাঝখানের এই দরজা সব সংযোগসহ বন্ধ হয়
 let netOn = true; const socks = new Set<Socket>();
 const net = createServer((c) => { if (!netOn) return void c.destroy(); const s = connect(4100, "localhost"); for (const [x, y] of [[c, s], [s, c]] as const) { socks.add(x); x.on("error", () => y.destroy()); x.on("close", () => { socks.delete(x); y.destroy(); }); } c.pipe(s).pipe(c); }).listen(4101);
 const wire = (on: boolean) => { netOn = on; if (!on) for (const s of socks) s.destroy(); };
-const start = async (): Promise<Page> => { adb("shell", "am", "start", "-n", `${PKG}/app.karkhana.mojuri.MainActivity`); const p = await (await device.webView({ pkg: PKG }, { timeout: 60_000 })).page(); p.setDefaultTimeout(30_000); p.on("console", (m) => { if (m.type() === "error") console.log("  পাতার ত্রুটি:", m.text().slice(0, 300), m.location().url); }); p.on("pageerror", (e) => console.log("  পাতার ত্রুটি:", e.message.slice(0, 300))); return p; };
+const start = async (): Promise<Page> => { adb("shell", "am", "start", "-n", `${PKG}/app.karkhana.mojuri.MainActivity`); view = await device.webView({ pkg: PKG }, { timeout: 60_000 }); const p = await view.page(); p.setDefaultTimeout(30_000); p.on("console", (m) => { if (m.type() === "error") console.log("  পাতার ত্রুটি:", m.text().slice(0, 300), m.location().url); }); p.on("pageerror", (e) => console.log("  পাতার ত্রুটি:", e.message.slice(0, 300))); return p; };
 const plugin = (p: Page, name: string, method: string, arg: object = {}) => p.evaluate(([n, m, a]) => (window as any).Capacitor.nativePromise(n, m, a).then((v: any) => ({ v }), (e: any) => ({ e: e.code ?? e.message })), [name, method, arg] as const);
 try {
   for (let i = 0; ; i++) { if (await fetch(`${WEB}/healthz`).then((r) => r.ok, () => false)) break; if (i > 60) throw new Error("সার্ভার চালু হয়নি"); await new Promise((ok) => setTimeout(ok, 1000)); }
@@ -40,7 +40,7 @@ try {
   await p.getByText("শ্রমিক বা দল বাছুন").click(); await btn(p, /রহিমা/).click(); await p.getByText("পণ্য ও ধাপ বাছুন").click(); await btn(p, "পোলো শার্ট").click(); await btn(p, "কাটিং").click();
   for (const k of ["৫", "০"]) await btn(p, k).click(); await btn(p, "জমা দিন").click();
   await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 30_000 }); step("নেট ছাড়া জমা দেওয়া যায়");
-  adb("shell", "am", "force-stop", PKG); p = await start();
+  const gone = view.waitForEvent("close", { timeout: 30_000 }); adb("shell", "am", "force-stop", PKG); await gone; p = await start();
   await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 60_000 }); step("অ্যাপ বন্ধ করে নেট ছাড়া খুললেও এন্ট্রি ও login থাকে");
   wire(true); await btn(p, "এখন পাঠান").click(); await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toHaveCount(0, { timeout: 60_000 });
   const total = await p.evaluate(async (t) => { const r = await fetch("http://localhost:4100/api/me", { headers: { Authorization: "Bearer " + t } }); return r.status; }, token); expect(total).toBe(200); step("নেট এলে জমা যায়");
