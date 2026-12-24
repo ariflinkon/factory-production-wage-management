@@ -19,5 +19,21 @@ jobs:
       - run: docker compose exec -T app node dist/cli.js seed
       - run: docker compose run --rm backup run && docker compose run --rm backup check
       - run: docker compose exec -T -u postgres db sh -s < base-backup.sh && docker compose exec -T -u postgres db sh -s < base-backup.sh && docker compose exec -T db sh -c 'ls /wal /wal/base && test $(ls /wal | wc -l) -gt 1'
+      - name: নির্দিষ্ট মিনিটে ফেরা
+        run: |
+          q() { docker compose exec -T -u postgres db psql -qAt -d karkhana -c "$1"; }
+          sum='SELECT count(*), sum(amount), md5(string_agg(id::text, NULL ORDER BY id)) FROM "LedgerEntry"'
+          before=$(q "$sum"); echo "$before"; sleep 3; at=$(date -u '+%Y-%m-%d %H:%M:%S+00'); sleep 3
+          q 'CREATE TABLE pitr_probe AS SELECT 1 AS x'; docker compose exec -T app node dist/cli.js seed > /dev/null
+          test "$(q "$sum")" != "$before"
+          sh restore-to-time.sh "$at"
+          test "$(q "$sum")" = "$before" && test "$(q "SELECT to_regclass('pitr_probe') IS NULL")" = t
+          curl -fsS http://localhost/healthz
+      - name: দৈনিক ফাইল থেকে ফেরা
+        run: |
+          f=$(docker compose run --rm -T --entrypoint ls backup /data/backups | grep bak | tail -1)
+          sh restore.sh "$f"
+          curl -fsS -c /tmp/jar -H 'Content-Type: application/json' -H 'x-k: 1' -d '{"role":"owner","kind":"shoe"}' http://localhost/api/demo > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/jar -H 'x-k: 1' http://localhost/api/me)" = 200
       - if: failure()
         run: docker compose logs --tail 80
