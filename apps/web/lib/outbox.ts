@@ -14,21 +14,25 @@ export const outbox = {
   async dismiss(id: string) { const e = list.find((x) => x.id === id); if (!e || e.state === "phone") return; await store().remove([id]); list = list.filter((x) => x.id !== id); tell(); },
   flush: () => flush(),
 };
+let more = false;
 async function flush() {
   // আরেকজনের লেখা এন্ট্রি তার নামেই যাবে, তাই শুধু নিজেরগুলো
   const mine = list.filter((e) => e.state === "phone" && e.who === me);
-  if (busy || !mine.length || !me) return;
-  busy = true; tell();
+  if (busy) { more = true; return; }
+  if (!mine.length || !me) return;
+  busy = true; more = false; tell(); let ok = false;
   try {
     for (let i = 0; i < mine.length; i += 100) {
       const part = mine.slice(i, i + 100);
       const r = await call("POST", "/api/sync", { now: new Date().toISOString(), pending: list.filter((e) => e.state === "phone").length, items: part.map(({ id, kind, data, deviceAt }) => ({ id, kind, data, deviceAt })) });
-      online = true; stopped = null; let review = 0;
+      online = true; ok = true; stopped = null; let review = 0;
       for (const x of r.results) { const e = part.find((p) => p.id === x.id); if (!e || !x.ok) continue; const next: Entry = { ...e, state: x.status === "review" ? "review" : "sent", why: x.error?.message }; if (x.status === "review") review++; await store().put(next); list = list.map((y) => (y.id === next.id ? next : y)); }
       if (review) toast(t(`${n(review)}টি এন্ট্রি যাচাই দরকার।`, `${review} entries need review.`), true);
     }
   } catch (e) { if (e instanceof ApiError && e.code === "OFFLINE") online = false; else if (e instanceof ApiError) { stopped = e.message; } }
   finally { busy = false; tell(); }
+  // পাঠানোর মাঝখানে লেখা এন্ট্রি সাথে সাথে আরেকবারে যায়
+  if (ok && more) await flush();
 }
 export function useOutbox() {
   const [, set] = useState(0);

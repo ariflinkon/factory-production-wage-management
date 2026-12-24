@@ -1,0 +1,18 @@
+"use client";
+import { useState } from "react";
+import { MessageSquareWarning } from "lucide-react";
+import { Area, Button, day, Dialog, Empty, Field, n, NumberInput, qtyText, Select, t, Tag } from "@k/ui";
+import { call } from "@/lib/api";
+import { Show, useBusy, useGet } from "@/lib/hooks";
+import { useLists } from "@/lib/lists";
+import { Page } from "@/lib/page";
+export default function Disputes() {
+  const q = useGet<any[]>("/api/disputes"), [d, setD] = useState<any>(null);
+  return <Page title={t("শ্রমিকের অভিযোগ", "Worker complaints")} help={t("শ্রমিক নিজের লিংক থেকে 'হিসাবে ভুল আছে' জানালে এখানে আসে। উত্তর ও সংশোধন সে নিজের লিংকেই দেখবে।", "When a worker reports a mistake from their link it comes here. They see your answer on the same link.")}><Show q={q}>{(l) => (l.length ? <section className="sheet pad0"><ul className="list">{l.map((x) => <li key={x.id}><button type="button" className="item" onClick={() => setD(x)}><span className="grow"><b>{x.worker?.name}: {x.about}</b><span className="small">{day(x.date)}. {x.text}</span>{x.answer && <span className="small muted" style={{ display: "block" }}>{t("উত্তর", "Answer")}: {x.answer}</span>}</span><Tag tone={x.status === "open" ? "bad" : "done"}>{x.status === "open" ? t("উত্তর বাকি", "Open") : t("মিটেছে", "Answered")}</Tag></button></li>)}</ul></section> : <Empty icon={<MessageSquareWarning size={44} />} title={t("কোনো অভিযোগ নেই", "No complaints")}>{t("শ্রমিকের পাতা থেকে তাকে লিংক দিলে সে নিজের হিসাব দেখে ভুল জানাতে পারে।", "Give workers their link so they can check their own record.")}</Empty>)}</Show>{d?.status === "open" && <Answer d={d} close={() => setD(null)} done={async () => { setD(null); await q.reload(); }} />}</Page>;
+}
+function Answer({ d, close, done }: any) {
+  const [a, setA] = useState(""), [e, setE] = useState(""), w = useGet<any[]>(`/api/work?from=${d.date}&to=${d.date}&workerId=${d.workerId}`), names = useLists(), { busy, run } = useBusy(), list = w.data?.filter((x) => x.kind !== "correction") ?? [], cur = list.find((x) => x.id === e), [good, setGood] = useState<number | null>(null);
+  return <Dialog title={d.worker?.name} onClose={close}><p><b>{d.about}</b>, {day(d.date)}<br />{d.text}</p><h3>{t("ওই দিনের কাজ", "Work that day")}</h3>{list.length ? <ul className="list">{list.map((x) => <li key={x.id} className="small" style={{ padding: "6px 0" }}>{names.product(x.productId)?.name}, {names.step(x.stepId)?.name}: {qtyText(x.goodM)}</li>)}</ul> : <p className="muted">{t("ওই দিন কোনো কাজ লেখা নেই।", "No work was entered that day.")}</p>}
+    {list.length > 0 && <div className="cols"><Field label={t("সংশোধন করবেন?", "Correct an entry?")}><Select value={e} onChange={(x) => { setE(x.target.value); setGood(Number(list.find((y) => y.id === x.target.value)?.goodM ?? 0)); }}><option value="">{t("না, হিসাব ঠিক আছে", "No, it is right")}</option>{list.map((x) => <option key={x.id} value={x.id}>{names.step(x.stepId)?.name}: {n(x.goodM / 1000)}</option>)}</Select></Field>{cur && <Field label={t("সঠিক ভালো পিস", "Correct good pieces")}><NumberInput scale={3} value={good} onChange={setGood} /></Field>}</div>}
+    <Field label={t("শ্রমিককে উত্তর", "Answer to the worker")}><Area value={a} onChange={(x) => setA(x.target.value)} /></Field><Button busy={busy === "a"} disabled={a.trim().length < 2} onClick={() => run("a", async () => { await call("POST", `/api/disputes/${d.id}/answer`, { answer: a, ...(cur && good !== null && good !== Number(cur.goodM) ? { entryId: cur.id, correct: { id: crypto.randomUUID(), goodM: good, rejectM: Number(cur.rejectM), repairM: Number(cur.repairM) } } : {}) }); await done(); }, t("উত্তর দেওয়া হয়েছে", "Answered"))}>{t("উত্তর দিন", "Answer")}</Button></Dialog>;
+}
