@@ -1,0 +1,55 @@
+# এক সার্ভারে পুরো ব্যবস্থা। আগে: cp env.example .env, মান বসান। চালু: docker compose up -d --build
+name: karkhana
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${PG_ADMIN_PASSWORD:?}" }
+    # WAL জমে, তাই যেকোনো মুহূর্তে ফেরা যায় (docs/BACKUP.md)
+    command: postgres -c archive_mode=on -c archive_timeout=300 -c "archive_command=test ! -f /wal/%f && cp %p /wal/%f"
+    volumes: ["db:/var/lib/postgresql/data", "wal:/wal"]
+    depends_on: { wal: { condition: service_completed_successfully } }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+  wal:
+    image: postgres:16
+    entrypoint: ["chown", "postgres:postgres", "/wal"]
+    volumes: ["wal:/wal"]
+  migrate:
+    build: ..
+    working_dir: /app
+    command: node scripts/db-setup.mjs
+    environment: { PGADMIN_URL: "postgresql://postgres:${PG_ADMIN_PASSWORD}@db:5432/postgres", DB_OWNER_PASSWORD: "${DB_OWNER_PASSWORD:?}", DB_APP_PASSWORD: "${DB_APP_PASSWORD:?}", DB_PLATFORM_PASSWORD: "${DB_PLATFORM_PASSWORD:?}" }
+    depends_on: { db: { condition: service_healthy } }
+  app:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_APP_URL: "postgresql://karkhana_app:${DB_APP_PASSWORD}@db:5432/karkhana"
+      DATABASE_PLATFORM_URL: "postgresql://karkhana_platform:${DB_PLATFORM_PASSWORD}@db:5432/karkhana"
+      # চলমান app মালিক বা superuser-এর password দেখে না
+      PG_ADMIN_PASSWORD: ""
+      DB_OWNER_PASSWORD: ""
+      BACKUP_KEY: ""
+    volumes: ["data:/data"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  # cron থেকে: docker compose run --rm backup run
+  backup:
+    build: ..
+    profiles: [tools]
+    working_dir: /app
+    entrypoint: ["node", "scripts/backup.mjs"]
+    command: ["run"]
+    env_file: .env
+    environment: { DATABASE_OWNER_URL: "postgresql://karkhana_owner:${DB_OWNER_PASSWORD}@db:5432/karkhana" }
+    volumes: ["data:/data"]
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { SITE: "${SITE:?}" }
+    command: caddy reverse-proxy --from ${SITE} --to app:4000
+    volumes: ["caddy:/data"]
+    depends_on: [app]
+volumes: { db: {}, wal: {}, data: {}, caddy: {} }

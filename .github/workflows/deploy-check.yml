@@ -1,0 +1,23 @@
+# deploy/compose.yml সত্যিই চালু হয় কি না: database, migration, app, backup ও ফেরানোর পরীক্ষা
+name: deploy-check
+on: { push: { branches: ["**"], paths: ["Dockerfile", ".dockerignore", "deploy/**", "scripts/**", "packages/db/**", "pnpm-lock.yaml", ".github/workflows/deploy-check.yml"] } }
+permissions: { contents: read }
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: deploy } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp env.example .env
+          for k in PG_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_PLATFORM_PASSWORD GECKOX_TOOL_SECRET; do sed -i "s/^$k=.*/$k=$(openssl rand -hex 24)/" .env; done
+          for k in DATA_KEY HASH_KEY BACKUP_KEY; do sed -i "s|^$k=.*|$k=$(openssl rand -base64 32)|" .env; done
+          sed -i 's/^SITE=.*/SITE=:80/' .env
+      - run: docker compose up -d --build --wait --wait-timeout 600 app web
+      - run: curl -fsS http://localhost/healthz && curl -fsS -o /dev/null -w '%{http_code}\n' http://localhost/about
+      - run: docker compose exec -T app node dist/cli.js seed
+      - run: docker compose run --rm backup run && docker compose run --rm backup check
+      - run: docker compose exec -T -u postgres db sh -s < base-backup.sh && docker compose exec -T -u postgres db sh -s < base-backup.sh && docker compose exec -T db sh -c 'ls /wal /wal/base && test $(ls /wal | wc -l) -gt 1'
+      - if: failure()
+        run: docker compose logs --tail 80

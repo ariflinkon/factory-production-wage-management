@@ -44,7 +44,7 @@ export async function readJson(c: Context): Promise<unknown> {
   try { return JSON.parse(t); } catch { throw new Fail(400, "BAD_JSON", "তথ্যটি পড়া যায়নি। আবার চেষ্টা করুন।", "The data could not be read. Try again."); }
 }
 export function clientIp(c: Context): string {
-  return c.req.header("x-real-ip") ?? c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() ?? (c.env as any)?.incoming?.socket?.remoteAddress ?? "local";
+  return c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() ?? (c.env as any)?.incoming?.socket?.remoteAddress ?? "local";
 }
 export async function limit(key: string, max: number, seconds: number): Promise<void> {
   const k = hash(key);
