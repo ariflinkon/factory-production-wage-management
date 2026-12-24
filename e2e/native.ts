@@ -40,7 +40,7 @@ try {
   await p.getByText("শ্রমিক বা দল বাছুন").click(); await btn(p, /রহিমা/).click(); await p.getByText("পণ্য ও ধাপ বাছুন").click(); await btn(p, "পোলো শার্ট").click(); await btn(p, "কাটিং").click();
   for (const k of ["৫", "০"]) await btn(p, k).click(); await btn(p, "জমা দিন").click();
   await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 30_000 }); step("নেট ছাড়া জমা দেওয়া যায়");
-  const gone = view.waitForEvent("close", { timeout: 30_000 }); adb("shell", "am", "force-stop", PKG); await gone; p = await start();
+  const gone = new Promise<void>((ok, no) => { view.on("close", () => ok()); setTimeout(() => no(new Error("অ্যাপ বন্ধ হয়নি")), 30_000).unref(); }); adb("shell", "am", "force-stop", PKG); await gone; p = await start();
   await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toBeVisible({ timeout: 60_000 }); step("অ্যাপ বন্ধ করে নেট ছাড়া খুললেও এন্ট্রি ও login থাকে");
   wire(true); await btn(p, "এখন পাঠান").click(); await expect(p.getByText(/টি এন্ট্রি পাঠানো বাকি/)).toHaveCount(0, { timeout: 60_000 });
   const total = await p.evaluate(async (t) => { const r = await fetch("http://localhost:4100/api/me", { headers: { Authorization: "Bearer " + t } }); return r.status; }, token); expect(total).toBe(200); step("নেট এলে জমা যায়");
