@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { Button, Dialog, Field, Input, n, NumberInput, qtyText, Select, t, toast } from "@k/ui";
 import { call, fail, openFile } from "./api";
 import { useCan, useGet } from "./hooks";
@@ -44,8 +44,8 @@ export function MaterialDialog({ m, close, done }: { m?: any; close: () => void;
     <button type="button" className="link" onClick={() => set({ ...f, conversions: [...f.conversions, { unit: "", perM: null }] })}>{t("রোল বা বস্তার মাপ যোগ করুন", "Add a roll or sack size")}</button><label className="check"><input type="checkbox" checked={f.perishable} onChange={(e) => set({ ...f, perishable: e.target.checked })} /><span>{t("মেয়াদ আছে (খাদ্য, কেমিক্যাল)", "Has an expiry date")}</span></label><Button busy={busy} disabled={!f.name.trim() || !f.unit.trim()} onClick={save}>{t("সেভ করুন", "Save")}</Button></Dialog>;
 }
 /** একই জিনিস A4-এ বা ছোট রোলে */
-export function PrintDialog({ title, path, name, close, small = true }: { title: string; path: string; name: string; close: () => void; small?: boolean }) {
+export function PrintDialog({ title, path, name, close, small = true, share }: { title: string; path: string; name: string; close: () => void; small?: boolean; share?: () => Promise<unknown> }) {
   const go = (s: string) => openFile(`${path}${path.includes("?") ? "&" : "?"}size=${s}`, name).then(close).catch(fail);
-  return <Dialog title={title} onClose={close}><div className="stack">{([["a4", t("A4 কাগজে", "On A4")], ...(small ? [["80", t("৮০ mm রোলে", "80 mm roll")], ["58", t("৫৮ mm রোলে", "58 mm roll")]] : [])] as [string, string][]).map(([s, l]) => <Button key={s} kind="line" wide onClick={() => void go(s)}>{l}</Button>)}</div></Dialog>;
+  return <Dialog title={title} onClose={close}><div className="stack">{([["a4", t("A4 কাগজে", "On A4")], ...(small ? [["80", t("৮০ mm রোলে", "80 mm roll")], ["58", t("৫৮ mm রোলে", "58 mm roll")]] : [])] as [string, string][]).map(([s, l]) => <Button key={s} kind="line" wide onClick={() => void go(s)}>{l}</Button>)}{share && <Button wide icon={<MessageCircle size={20} />} onClick={() => void share().then(close).catch(fail)}>{t("WhatsApp-এ লিংক পাঠান", "Send a link on WhatsApp")}</Button>}</div></Dialog>;
 }
 export const Bar = ({ v, of }: { v: number; of: number }) => <div className="bar" role="img" aria-label={`${qtyText(v)} / ${qtyText(of)}`}><i style={{ width: `${of > 0 ? Math.min(100, (v / of) * 100) : 0}%` }} /></div>;

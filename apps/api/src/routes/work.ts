@@ -150,12 +150,14 @@ api.post("/api/sync", async (c) => {
 /** ফোনে রাখার তালিকা, যাতে নেট ছাড়া কাজ চলে */
 route("get", "/api/offline", { perm: ["work.write", "attendance.write"] }, async (x) => {
   const team = x.scope("work.write") === "team";
-  const workers = await x.db.worker.findMany({ where: { status: "active", ...(team ? { teamId: { in: x.me.teamIds } } : {}) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, teamId: true, shiftId: true } });
-  const ids = workers.map((w) => w.id);
+  const workers = await x.db.worker.findMany({ where: { status: "active", ...(team ? { teamId: { in: x.me.teamIds } } : {}) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true, teamId: true, shiftId: true, wageType: true } });
+  const { wage: set } = await settingsOf(x.db, x.me.factoryId), ids = workers.map((w) => w.id);
   const last = await x.db.$queryRaw<any[]>`SELECT DISTINCT ON ("workerId") "workerId", "productId", "stepId", "size", "lotId" FROM "WorkEntry" WHERE "factoryId" = current_factory() AND "workerId" = ANY(${ids}::uuid[]) AND "date" >= ${addDays(x.today, -30)} AND "kind" = 'work' ORDER BY "workerId", "receivedAt" DESC`;
   const lots = await x.db.lot.findMany({ where: { status: { in: ["created", "running"] } }, select: { id: true, code: true, productId: true, size: true, qtyM: true }, take: 300, orderBy: { createdAt: "desc" } });
   return {
-    date: x.today, workers, last, lots,
+    date: x.today, last, lots,
+    // সময় লেখার ঘর শুধু যাদের দরকার: বেতনের শ্রমিক, বা মেশিন-সময় ধরে খরচ ভাগ হলে সবাই
+    workers: workers.map(({ wageType, ...w }) => ({ ...w, timed: set.overheadBy === "machine" || wageType !== "piece" })),
     teams: await x.db.team.findMany({ where: { active: true, ...(team ? { id: { in: x.me.teamIds } } : {}) }, select: { id: true, name: true, split: true } }),
     products: (await x.db.product.findMany({ where: { active: true }, orderBy: { sort: "asc" } })).map((p) => ({ id: p.id, name: p.name, unit: p.unit, sizes: p.sizes })),
     productSteps: await x.db.productStep.findMany({ orderBy: { seq: "asc" }, select: { productId: true, stepId: true } }), steps: await x.db.step.findMany({ where: { active: true }, orderBy: { sort: "asc" }, select: { id: true, name: true } }),

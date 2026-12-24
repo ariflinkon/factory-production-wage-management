@@ -1,5 +1,5 @@
 "use client";
-import { Banknote, BookOpenCheck, Boxes, Building2, CalendarDays, ClipboardList, Coins, Factory, FileClock, FileText, HandCoins, HardHat, Home, KanbanSquare, MessageSquareWarning, Package, PackageCheck, Ruler, Settings, ShieldCheck, ShoppingCart, Smartphone, Tags, Truck, Users, Wallet, Wrench, Calculator, Tv, Sparkles } from "lucide-react";
+import { Banknote, BarChart3, BookOpenCheck, Boxes, Building2, CalendarDays, ClipboardList, Coins, Factory, FileClock, FileText, HandCoins, HardHat, Home, KanbanSquare, MessageSquareWarning, Package, PackageCheck, Ruler, Settings, ShieldCheck, ShoppingCart, Smartphone, Tags, Truck, Users, Wallet, Wrench, Calculator, Tv, Sparkles } from "lucide-react";
 import { t } from "@k/ui";
 import type { Me } from "./hooks";
 export interface NavItem { href: string; label: () => string; icon: typeof Home; perm?: string | string[]; module?: string; group: "daily" | "make" | "money" | "manage"; only?: "web" }
@@ -17,7 +17,7 @@ export const MODULES: { key: string; label: () => string; about: () => string; f
   { key: "units", label: () => t("একাধিক ইউনিট", "Several units"), about: () => t("ইউনিট, বদলি ও ইউনিটের হিসাব", "Units, transfers and results by unit"), feature: "units" },
 ];
 /** বানানো শেষ এমন অংশ; মেনু ও সেটিংস শুধু এগুলোই দেখায় */
-export const READY = new Set<string>(["orders", "production", "stock", "sub", "quality", "machines"]);
+export const READY = new Set<string>(["orders", "production", "stock", "sub", "quality", "machines", "costing", "sales", "cash"]);
 export const NAV: NavItem[] = [
   { href: "/", label: () => t("হোম", "Home"), icon: Home, group: "daily" },
   { href: "/attendance", label: () => t("হাজিরা", "Attendance"), icon: BookOpenCheck, perm: "attendance.read", group: "daily" },
@@ -37,7 +37,7 @@ export const NAV: NavItem[] = [
   { href: "/quotes", label: () => t("দাম হিসাব", "Price quote"), icon: Tags, perm: "profit.read", module: "costing", group: "money" },
   { href: "/sales", label: () => t("বিক্রি ও বকেয়া", "Sales and dues"), icon: Package, perm: "sales.read", module: "sales", group: "money" },
   { href: "/cash", label: () => t("ক্যাশ ও খরচ", "Cash and expenses"), icon: Wallet, perm: "cash.read", module: "cash", group: "money" },
-  // { href: "/reports", label: () => t("রিপোর্ট", "Reports"), icon: BarChart3, perm: "wage.read", group: "money" },
+  { href: "/reports", label: () => t("রিপোর্ট", "Reports"), icon: BarChart3, perm: ["wage.read", "sales.read"], group: "money" },
   { href: "/rates", label: () => t("রেট কার্ড", "Rate card"), icon: Coins, perm: "rate.read", group: "manage" },
   { href: "/products", label: () => t("পণ্য ও ধাপ", "Products and steps"), icon: Ruler, perm: "production.write", group: "manage" },
   { href: "/units", label: () => t("ইউনিট", "Units"), icon: Building2, perm: "settings.write", module: "units", group: "manage" },

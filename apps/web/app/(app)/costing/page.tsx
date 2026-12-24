@@ -1,0 +1,15 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { Empty, n, Note, Qty, t, Tabs, Taka, Tag } from "@k/ui";
+import { Show, useGet } from "@/lib/hooks";
+import { Page } from "@/lib/page";
+export default function Costing() {
+  const [tab, set] = useState<"open" | "done">("open"), q = useGet<any>(`/api/costing?status=${tab}`);
+  return <Page title={t("পিসের খরচ", "Cost per piece")} help={t("লটে দেওয়া মাল, লটের মজুরি, বাইরের কাজের বিল আর ভাড়া-বিদ্যুতের ভাগ যোগ করে ভালো পিস দিয়ে ভাগ করা হয়। বাতিল পিসের খরচও ভালো পিসের ওপর পড়ে।", "Material, wages, outside work and a share of rent and power are added and divided by the good pieces. Rejected pieces make the good ones cost more.")}>
+    <Tabs options={[["open", t("চলতি লট", "Running lots")], ["done", t("শেষ হওয়া লট", "Finished lots")]]} value={tab} onChange={set} />
+    <Show q={q}>{(d) => <><div className="tally"><div><span className="lab">{t("এ মাসের মজুরি", "Wages this month")}</span><Taka v={d.month.wage} className="big" /></div><div><span className="lab">{t("লটে না যাওয়া মজুরি", "Wages not in any lot")}</span><Taka v={d.month.wageLeft} className="big" /></div><div><span className="lab">{t("এ মাসের ভাড়া, বিদ্যুৎ ও অন্য", "Rent, power and other")}</span><Taka v={d.month.overhead} className="big" /></div></div>
+      {d.month.wageLeft > 0 && <Note>{t("কাজ লেখার সময় লট না বাছলে সেই মজুরি কোনো পিসের খরচে ধরা যায় না। তবে মাসের লাভ-ক্ষতিতে ঠিকই ধরা হয়।", "Work entered without a lot cannot be put on any piece, but it is counted in the monthly profit.")}</Note>}
+      {d.month.overhead === 0 && <Note tone="wait">{t("এ মাসে ভাড়া বা বিদ্যুৎ বিল লেখা হয়নি, তাই খরচ কম দেখাচ্ছে।", "No rent or power bill this month, so costs look low.")} <Link href="/cash">{t("খরচ লিখুন", "Add expenses")}</Link></Note>}
+      {d.lots.length ? <section className="sheet pad0"><table className="t"><thead><tr><th>{t("লট", "Lot")}</th><th className="n hide-s">{t("ভালো পিস", "Good")}</th><th className="n hide-s">{t("মোট খরচ", "Total")}</th><th className="n hide-s">{t("পরিকল্পনা", "Plan")}</th><th className="n">{t("পিসপ্রতি", "Per piece")}</th></tr></thead><tbody>{d.lots.map((l: any) => <tr key={l.id}><td><Link href={`/costing/view?id=${l.id}`}><b>{l.code}</b> {l.product}</Link><br /><span className="small muted">{[l.size && n(l.size), l.color].filter(Boolean).join(", ")}</span></td><td className="n hide-s"><Qty v={l.goodM} /></td><td className="n hide-s"><Taka v={l.total} /></td><td className="n hide-s">{l.planPer ? <Taka v={l.planPer} /> : "–"}</td><td className="n">{l.perPiece === null || l.goodM < l.qtyM * 0.8 ? <><Taka v={l.total} /><br /><span className="small muted">{t("এ পর্যন্ত মোট", "total so far")}</span></> : <><Taka v={l.perPiece} />{l.estimated && <><br /><Tag tone="wait">{l.status === "done" ? t("আনুমানিক", "Estimate") : t("লট শেষ হলে কমবে", "Falls when the lot ends")}</Tag></>}</>}</td></tr>)}</tbody></table></section> : <Empty title={tab === "open" ? t("কোনো লট চলছে না", "No running lots") : t("কোনো লট শেষ হয়নি", "No finished lots")}>{t("উৎপাদন বোর্ড থেকে লট বানান।", "Make a lot from the production board.")}</Empty>}</>}</Show></Page>;
+}

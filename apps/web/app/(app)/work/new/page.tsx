@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { parseDecimal } from "@k/core";
 import { ChevronRight, ScanLine, Users } from "lucide-react";
-import { Button, Checkbox, Dialog, Empty, Failed, Input, Keypad, Loading, n, Note, Pick, qtyText, t, typeKey } from "@k/ui";
+import { Button, Checkbox, Dialog, Empty, Failed, Field, Input, Keypad, Loading, n, Note, NumberInput, Pick, qtyText, t, typeKey } from "@k/ui";
 import { ApiError, fail, offline, send } from "@/lib/api";
 import { todayDhaka, useCan } from "@/lib/hooks";
 import { offlineData, outbox } from "@/lib/outbox";
@@ -14,7 +14,7 @@ type Box = "good" | "reject" | "repair";
 /** চার চাপ: শ্রমিক → সংখ্যা → জমা। শেষ কাজটি আগে থেকে বসানো থাকে। */
 export default function NewWork() {
   const can = useCan(), [l, setL] = useState<Lists | null>(null), [err, setErr] = useState<ApiError | null>(null), names = useNames(l);
-  const [who, setWho] = useState<{ workerId?: string; teamId?: string } | null>(null), [job, setJob] = useState<{ productId: string; stepId: string; size: string | null; lotId: string | null } | null>(null), [num, setNum] = useState<Record<Box, string>>({ good: "", reject: "", repair: "" }), [box, setBox] = useState<Box>("good"), [fault, setFault] = useState("worker"), [repair, setRepair] = useState(false), [date, setDate] = useState(todayDhaka()), [pick, setPick] = useState<"who" | "product" | "step" | "size" | "lot" | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<string | null>(null), saving = useRef(false);
+  const [who, setWho] = useState<{ workerId?: string; teamId?: string } | null>(null), [job, setJob] = useState<{ productId: string; stepId: string; size: string | null; lotId: string | null } | null>(null), [num, setNum] = useState<Record<Box, string>>({ good: "", reject: "", repair: "" }), [box, setBox] = useState<Box>("good"), [minutes, setMinutes] = useState<number | null>(null), [fault, setFault] = useState("worker"), [repair, setRepair] = useState(false), [date, setDate] = useState(todayDhaka()), [pick, setPick] = useState<"who" | "product" | "step" | "size" | "lot" | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<string | null>(null), saving = useRef(false);
   const load = () => offlineData().then((d) => { setL(d); setErr(null); }).catch(setErr);
   useEffect(() => { void load(); }, []);
   // লটের পাতা থেকে এলে পণ্য ও লট আগে থেকে বসানো থাকে
@@ -32,8 +32,8 @@ export default function NewWork() {
   const whole = /পিস|জোড়া|ব্যাগ|সেট|প্যাকেট|pc|pair/i.test(product?.unit ?? "পিস");
   const save = async () => {
     if (saving.current) return; saving.current = true; setBusy(true);
-    const id = crypto.randomUUID(), d = { id, date, ...who, ...job!, goodM: m("good"), rejectM: m("reject"), repairM: repair ? 0 : m("repair"), rejectReason: m("reject") ? fault : null, kind: repair ? "repair" : "work", source: "app", deviceAt: new Date().toISOString() }, text = `${label}: ${step.name}, ${qtyText(d.goodM)} ${product.unit}`;
-    const done = (s: string) => { setLast(s); setNum({ good: "", reject: "", repair: "" }); setBox("good"); setRepair(false); setL({ ...l, last: who!.workerId ? [{ workerId: who!.workerId, ...job }, ...l.last.filter((x) => x.workerId !== who!.workerId)] : l.last }); setWho(null); navigator.vibrate?.(60); };
+    const id = crypto.randomUUID(), d = { id, date, ...who, ...job!, goodM: m("good"), rejectM: m("reject"), repairM: repair ? 0 : m("repair"), rejectReason: m("reject") ? fault : null, kind: repair ? "repair" : "work", minutes, source: "app", deviceAt: new Date().toISOString() }, text = `${label}: ${step.name}, ${qtyText(d.goodM)} ${product.unit}`;
+    const done = (s: string) => { setLast(s); setNum({ good: "", reject: "", repair: "" }); setBox("good"); setRepair(false); setMinutes(null); setL({ ...l, last: who!.workerId ? [{ workerId: who!.workerId, ...job }, ...l.last.filter((x) => x.workerId !== who!.workerId)] : l.last }); setWho(null); navigator.vibrate?.(60); };
     try {
       // নেট থাকলে সরাসরি, যাতে ভুল হলে এখনই জানা যায়; না থাকলে ফোনে জমা
       const r = await send("POST", "/api/work", d);
@@ -54,6 +54,7 @@ export default function NewWork() {
         <div className="row"><Input type="date" style={{ width: 170 }} aria-label={t("কাজের তারিখ", "Work date")} value={date} max={todayDhaka()} onChange={(e) => e.target.value && setDate(e.target.value)} />{date !== todayDhaka() && <span className="neg">{t("আজকের তারিখ নয়", "Not today")}</span>}<Checkbox label={t("মেরামতের কাজ", "Repair work")} checked={repair} onChange={setRepair} /></div></>}</div>
       {who && product && step && <div className="stack" style={{ gap: 8 }}><div className="counter">{([["good", repair ? t("মেরামত হয়েছে", "Repaired") : t("ভালো", "Good")], ["reject", t("বাতিল", "Rejected")], ...(repair ? [] : [["repair", t("মেরামত লাগবে", "To repair")]])] as [Box, string][]).map(([k, x]) => <button key={k} type="button" aria-pressed={box === k} onClick={() => setBox(k)}><small>{x}</small><b>{num[k] ? n(num[k]) : k === "good" ? "–" : n(0)}</b></button>)}</div>
         {m("reject") > 0 && <Pick label={t("বাতিলের কারণ", "Why rejected")} options={Object.keys(FAULT).map((k) => [k, word(FAULT, k)] as const)} value={fault} onChange={setFault} />}
+        {who.workerId && names.worker(who.workerId)?.timed && <Field label={t("এই কাজে কত মিনিট (ঐচ্ছিক)", "Minutes on this job (optional)")} hint={t("লিখলে এই সময়ের মজুরি বা মেশিনের খরচ ঠিক লটে যায়", "It puts the cost of this time on the right lot")}><NumberInput scale={0} value={minutes} onChange={setMinutes} /></Field>}
         <Keypad dot={!whole} onKey={(k) => setNum({ ...num, [box]: typeKey(num[box], k) })} />
         <Button wide busy={busy} disabled={!(m("good") + m("reject") + m("repair"))} onClick={save}>{t("জমা দিন", "Submit")}</Button></div>}</div>
     {pick === "who" && <Chooser title={t("কে করেছে?", "Who did it?")} list={people} label={(w) => w.name} sub={(w) => (w.k === "t" ? t("পুরো দল, ভাগ হবে", "Whole team, shared") : [n(w.code), names.step(l.last.find((x) => x.workerId === w.id)?.stepId)?.name].filter(Boolean).join(" · "))} find={(w) => `${w.name} ${w.code}`} onPick={(w) => choose(w.k === "t" ? { teamId: w.id } : { workerId: w.id })} onClose={() => setPick(null)} />}

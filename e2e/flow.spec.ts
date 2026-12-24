@@ -90,3 +90,21 @@ test("ধীর নেটে শ্রমিকের তালিকা দে�
   await page.goto(`${WEB}/wages?new=1`); const now = btn(page, /আজ পর্যন্ত/); await now.click();
   await late; await page.waitForTimeout(300); await expect(now).toHaveAttribute("aria-pressed", "true");
 });
+test("চালান, বিল, টাকা পাওয়া, খরচ ও রিপোর্ট পর্দা থেকে; শেয়ার লিংকে শুধু বিল", async ({ browser }) => {
+  const c = await browser.newContext({ locale: "bn-BD" }), p = await c.newPage(), o = await owner("both"); await webIn(p, o.id); await setup(p); await btn(p, "সেটআপ শেষ").click(); await expect(p.getByText("আজকের ভালো পিস")).toBeVisible();
+  const api = (m: string, u: string, b?: object) => p.evaluate(async ([m, u, b]) => { const r = await fetch(u as string, { method: m as string, headers: { "Content-Type": "application/json", "x-k": "1" }, body: b ? JSON.stringify(b) : undefined }), j = await r.json(); if (!r.ok) throw new Error(JSON.stringify(j)); return j; }, [m, u, b] as const);
+  await api("PUT", "/api/settings", { mode: "full", modules: ["orders", "production", "stock", "costing", "sales", "cash"] });
+  await api("POST", "/api/parties", { kind: "buyer", name: "রূপালী স্টোর" });
+  await p.goto(`${WEB}/sales`); await p.getByRole("tab", { name: "তৈরি মাল" }).click(); await btn(p, /আগের মাল বা গুনে/).click();
+  await btn(p, "বাছুন").last().click(); await btn(p, /পোলো শার্ট/).last().click(); await p.getByLabel("কত", { exact: true }).fill("100"); await btn(p, "সেভ করুন").last().click(); await expect(p.getByRole("cell", { name: /পোলো শার্ট/ })).toBeVisible();
+  await p.goto(`${WEB}/sales/deliver`); await p.getByLabel("কার কাছে").selectOption({ label: "রূপালী স্টোর" }); await btn(p, "বাছুন").last().click(); await btn(p, /পোলো শার্ট/).last().click();
+  await p.getByLabel(/^কত/).fill("40"); await p.getByLabel("প্রতিটির দাম (৳)").fill("250"); await expect(p.getByText("বিল ৳১০,০০০.০০")).toBeVisible(); await btn(p, "চালান সেভ করুন").click();
+  await expect(btn(p, "WhatsApp-এ লিংক পাঠান")).toBeVisible();
+  await p.goto(`${WEB}/sales`); await expect(p.locator(".tally").getByText("৳১০,০০০.০০").first()).toBeVisible(); await btn(p, "রূপালী স্টোর").click();
+  await btn(p, "টাকা লেনদেন লিখুন").click(); await p.getByLabel("টাকা", { exact: true }).fill("4000"); await btn(p, "সেভ করুন").last().click(); await expect(p.locator(".tally").getByText("৳৬,০০০.০০").first()).toBeVisible();
+  await p.goto(`${WEB}/cash`); await btn(p, "খরচ লিখুন").click(); await btn(p, "গাড়িভাড়া").click(); await p.getByLabel("টাকা", { exact: true }).fill("500"); await btn(p, "সেভ করুন").last().click(); await expect(p.getByText("৳৩,৫০০.০০").first()).toBeVisible();
+  await p.goto(`${WEB}/reports`); await btn(p, "খাতার মিল").click(); await expect(p.getByRole("cell", { name: "বিল", exact: true })).toBeVisible();
+  const i = (await api("GET", "/api/invoices"))[0], l = await api("POST", "/api/share", { kind: "invoice", id: i.id }), g = await browser.newContext({ locale: "bn-BD" }), q = await g.newPage();
+  await q.goto(`${WEB}/s#${l.token ?? l.url.split("#")[1]}`); await expect(q.getByRole("heading", { name: "বিল ১" })).toBeVisible(); await expect(q.getByText("৳১০,০০০.০০").first()).toBeVisible();
+  await g.close(); await c.close();
+});

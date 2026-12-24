@@ -1,5 +1,5 @@
 import { randomUUID as uuid } from "node:crypto";
-import { addDays, bomNeed, daysBetween, qty, rate4, taka } from "@k/core";
+import { addDays, addMonths, bomNeed, daysBetween, qty, rate4, taka, weekday } from "@k/core";
 import { db } from "./lib/db.ts";
 /** ডেমোর উৎপাদন: অর্ডার → লট → মাল → ধাপে ধাপে কাজ → গুদাম। সব আসল API দিয়ে, তাই সব নিয়ম মানে। */
 export interface Kit { id: string; kind: string; today: string; first: string; api<T = any>(method: string, path: string, body?: unknown): Promise<T>; rnd(a: number, b: number): number; products: any[]; step(name: string): string }
@@ -23,15 +23,41 @@ const SPECS: Record<string, Spec> = {
 };
 interface Lot { id: string; code: string; productId: string; product: string; size: string | null; qty: number; orderId: string; steps: string[]; good: Record<string, number>; used: Record<string, number>; start: string; out?: { id: string; qty: number; back: string }; tried?: boolean; done?: boolean }
 export class Maker {
-  s: Spec; lots: Lot[] = []; orders: { id: string; spec: Spec["orders"][number]; lines: { size: string | null; left: number }[]; total: number }[] = []; parties = new Map<string, string>(); mats = new Map<string, Mat & { id: string; have: number }>(); wh = ""; madeLots = 0; polo = 0;
+  s: Spec; lots: Lot[] = []; orders: { id: string; spec: Spec["orders"][number]; lines: { size: string | null; left: number }[]; total: number }[] = []; parties = new Map<string, string>(); mats = new Map<string, Mat & { id: string; have: number }>(); wh = ""; madeLots = 0; polo = 0; bank = ""; cash = ""; bills = 0;
+  later: { date: string; run: () => Promise<unknown> }[] = []; ready = new Map<string, { productId: string; size: string | null; color: string; qty: number }[]>(); sent = new Map<string, number>();
   constructor(public k: Kit) { this.s = SPECS[k.kind]!; }
   private price = (m: Mat, date: string) => { const w = Math.floor(daysBetween(this.k.first, date) / 9), p = taka(m.price); return p + Math.round((p * [0, 3, -2, 4, 2][w % 5]!) / 100); };
   private async buy(name: string, need: number, date: string) {
     const m = this.mats.get(name)!, size = m.roll?.[1] ?? 10, q = Math.ceil(need / size) * size, total = Math.round(this.price(m, date) * q), partyId = this.parties.get(this.s.suppliers[["নিট কাপড়", "রেক্সিন", "আস্তর কাপড়"].includes(name) ? 0 : 1]!)!;
     await this.k.api("POST", "/api/stock/purchase", { id: uuid(), partyId, warehouseId: this.wh, date, confirm: true, lines: [{ materialId: m.id, qtyM: qty(q), value: total }], paid: 0 }); m.have += q;
+    this.at(addDays(date, 6), (d) => this.money(partyId, "out", Math.round((total * 0.8) / 100_000) * 100_000, d));
+  }
+  private at(date: string, run: (date: string) => Promise<unknown>) { this.later.push({ date, run: () => run(date) }); }
+  private money(partyId: string, dir: "in" | "out", amount: number, date: string) { return amount > 0 ? this.k.api("POST", `/api/parties/${partyId}/money`, { dir, amount, date, accountId: this.bank }) : Promise.resolve(); }
+  private spend(date: string, category: string, tk: number, note: string | null = null, bank = false) { return this.k.api("POST", "/api/expenses", { date, category, amount: taka(tk), accountId: bank ? this.bank : this.cash, note }); }
+  /** মাল পাঠানো, বিল, আর ক্রেতার টাকা কিছুদিন পর; কেউ চেকে দেন, কেউ দেরি করেন */
+  private async ship(o: Maker["orders"][number], d: string, last: boolean) {
+    const lines = this.ready.get(o.id)!, partyId = this.parties.get(this.s.buyers[o.spec.buyer]!)!, price = Math.round(o.total / o.spec.qty), total = lines.reduce((a, l) => a + l.qty, 0) * price, n = ++this.bills, slow = o.spec.buyer === 3;
+    await this.k.api("POST", "/api/deliveries", { id: uuid(), partyId, orderId: o.id, date: d, dueDate: addDays(d, slow ? 5 : 15), vehicle: n % 2 ? "পিকআপ, ঢাকা মেট্রো" : "ভ্যান", bill: true, confirm: true, lines: lines.map((l) => ({ productId: l.productId, size: l.size, color: l.color, qtyM: qty(l.qty), price })) });
+    this.sent.set(o.id, (this.sent.get(o.id) ?? 0) + lines.reduce((a, l) => a + l.qty, 0)); this.ready.set(o.id, []);
+    await this.spend(d, "transport", 600 + (n % 4) * 150);
+    if (last) await this.k.api("POST", `/api/orders/${o.id}/move`, { to: "done" });
+    const pay = Math.round((total * (slow ? 0.3 : 0.75)) / 100_000) * 100_000;
+    if (n % 3 === 0) { const date = addDays(d, 8), c = await this.k.api("POST", "/api/cheques", { direction: "in", partyId, no: String(4_100_200 + n * 37), bank: "ইসলামী ব্যাংক", date, amount: pay }); this.at(addDays(date, 1), (x) => this.k.api("POST", `/api/cheques/${c.id}/move`, { to: "cleared", date: x, accountId: this.bank })); }
+    else this.at(addDays(d, 4 + (n % 5)), (x) => this.money(partyId, "in", pay, x));
+  }
+  private async books(d: string) {
+    const n = daysBetween(this.k.first, d), dd = Number(d.slice(8)), shoe = this.k.kind === "shoe";
+    for (const j of this.later.filter((x) => x.date <= d)) await j.run(); this.later = this.later.filter((x) => x.date > d);
+    if (n === 1 || dd === 5 || (dd === 6 && weekday(d) === 6)) await this.spend(d, "rent", shoe ? 28_000 : 35_000, "কারখানার ভাড়া", true);
+    if (n === 3 || dd === 11 || (dd === 12 && weekday(d) === 6)) await this.spend(d, "electricity", shoe ? 11_460 : 16_830, "বিদ্যুৎ বিল", true);
+    if (weekday(d) === 4) await this.spend(d, "tea", 1200 + this.k.rnd(0, 6) * 50);
+    if (weekday(d) === 6 && n) await this.k.api("POST", "/api/cash/transfer", { from: this.bank, to: this.cash, amount: taka(shoe ? 58_000 : 48_000), charge: 0, date: d, note: "মজুরির জন্য তোলা" });
+    if (n === 20) await this.k.api("POST", "/api/cash/owner", { dir: "out", amount: taka(20_000), accountId: this.bank, date: d, note: "সংসার খরচ" });
   }
   async setup() {
-    const { k, s } = this; this.wh = (await k.api("GET", "/api/warehouses"))[0].id;
+    const { k, s } = this; const day = k.first; this.cash = (await k.api("GET", "/api/accounts"))[0].id; await k.api("POST", `/api/accounts/${this.cash}/opening`, { amount: taka(85_000), date: day });
+    this.bank = (await k.api("POST", "/api/accounts", { name: "ইসলামী ব্যাংক", kind: "bank", opening: taka(k.kind === "shoe" ? 420_000 : 460_000), date: day })).id; this.wh = (await k.api("GET", "/api/warehouses"))[0].id;
     for (const [kind, list] of [["buyer", s.buyers], ["supplier", s.suppliers], ["contractor", [s.contractor]]] as const) for (const name of list) this.parties.set(name, (await k.api("POST", "/api/parties", { kind, name, ...(kind === "buyer" ? { creditLimit: taka(600_000) } : {}) })).id);
     for (const m of s.mats) this.mats.set(m.name, { ...m, have: 0, id: (await k.api("POST", "/api/materials", { name: m.name, unit: m.unit, lowM: qty(m.low), conversions: m.roll ? [{ unit: m.roll[0], perM: qty(m.roll[1]) }] : [] })).id });
     for (const [p, lines] of Object.entries(s.bom)) await k.api("POST", "/api/bom", { productId: k.products.find((x) => x.name === p).id, wasteBp: 300, lines: lines.map(([m, q, per]) => ({ materialId: this.mats.get(m)!.id, qtyM: qty(q), per })) });
@@ -70,8 +96,10 @@ export class Maker {
       if (l.done) continue; const i = l.steps.indexOf(out);
       if (i > 0 && !l.out && !l.tried && (l.good[l.steps[i - 1]!] ?? 0) - (l.used[out] ?? 0) >= s.lot * 0.8) { l.tried = true; if (this.polo++ % 3 === 1) { const q = l.good[l.steps[i - 1]!]! - (l.used[out] ?? 0), id = uuid(); await k.api("POST", "/api/sub", { id, partyId: this.parties.get(s.contractor), lotId: l.id, stepId: out, qtyM: qty(q), rateE4: rate4(s.outRate), date: d, dueDate: addDays(d, 3) }); l.used[out] = (l.used[out] ?? 0) + q; l.out = { id, qty: q, back: addDays(d, 3) }; } }
       const full = l.steps.every((x, j) => (l.used[x] ?? 0) >= (j ? (l.good[l.steps[j - 1]!] ?? 0) : l.qty));
-      if (full && !l.out) { const good = l.good[l.steps.at(-1)!] ?? 0; await k.api("POST", `/api/lots/${l.id}/receive`, { qtyM: qty(good), date: d }); await k.api("POST", `/api/lots/${l.id}/move`, { to: "done", confirm: true }); l.done = true; await db.tenant(k.id, (tx) => tx.lot.update({ where: { id: l.id }, data: { doneDate: d } })); }
+      if (full && !l.out) { const good = l.good[l.steps.at(-1)!] ?? 0; await k.api("POST", `/api/lots/${l.id}/receive`, { qtyM: qty(good), date: d }); await k.api("POST", `/api/lots/${l.id}/move`, { to: "done", confirm: true }); l.done = true; await db.tenant(k.id, (tx) => tx.lot.update({ where: { id: l.id }, data: { doneDate: d } })); const o = this.orders.find((x) => x.id === l.orderId)!, r = this.ready.get(o.id) ?? [], same = r.find((x) => x.size === l.size); if (same) same.qty += good; else r.push({ productId: l.productId, size: l.size, color: o.spec.color, qty: good }); this.ready.set(o.id, r); }
     }
+    for (const o of this.orders) { const have = (this.ready.get(o.id) ?? []).reduce((a, l) => a + l.qty, 0); if (!have) continue; const all = !o.lines.some((l) => l.left > 0) && this.lots.every((l) => l.orderId !== o.id || l.done); if (all || (!this.sent.has(o.id) && have >= o.spec.qty * 0.4)) await this.ship(o, d, all); }
+    await this.books(d);
     if ([9, 17, 24].includes(daysBetween(k.first, d))) await k.api("POST", "/api/machine-logs", { date: d, kind: "loadshedding", minutes: k.rnd(3, 9) * 15 });
   }
   async finish(workers: { id: string; name: string; step: string }[]) {
@@ -82,7 +110,13 @@ export class Maker {
     if (live.length > 1) { const l = live[1]!; await k.api("POST", `/api/lots/${l.id}/move`, { to: "paused", reason: k.kind === "shoe" ? "মেরুন রেক্সিন শেষ" : "মিলানো সুতা নেই" }); await k.api("POST", "/api/stock/requests", { materialId: this.mats.get(s.mats[1]!.name)!.id, lotId: l.id, qtyM: qty(8) }); await db.tenant(k.id, (tx) => tx.lot.update({ where: { id: l.id }, data: { statusAt: new Date(Date.now() - 52 * 3_600_000) } })); }
     if (live[0]) for (const w of workers.filter((x) => x.step).slice(0, 6)) { const id = k.step(w.step); if (live[0].steps.includes(id)) await k.api("POST", "/api/assignments", { lotId: live[0].id, stepId: id, workerId: w.id, date: k.today, targetM: qty(k.kind === "shoe" ? 25 : 60) }); }
     for (const l of live.slice(-2)) if (!(l.used[l.steps[0]!] ?? 0)) await k.api("POST", `/api/lots/${l.id}/bundles`, { eachM: qty(20) });
+    const inv = (await k.api("GET", "/api/invoices")).at(-1); if (inv) { const back = (await k.api("GET", `/api/invoices/${inv.id}/returnable`))[0]; await k.api("POST", "/api/returns", { id: uuid(), invoiceId: inv.id, date: ago(2), lines: [{ productId: back.productId, size: back.size, color: back.color, qtyM: qty(6), goodM: qty(4) }], reason: "সাইজে গরমিল" }); }
+    for (const [i, [q, on, pct]] of ([[1200, "cost", 20], [800, "price", 15]] as const).entries()) { const p = k.products[i], plan = await k.api("GET", `/api/quotes/plan?productId=${p.id}&qtyM=${qty(q)}`); await k.api("POST", "/api/quotes", { partyName: s.buyers[i + 1], date: ago(6 - i * 3), productId: p.id, product: p.name, unit: p.unit, size: null, qtyM: qty(q), material: plan.material, wage: plan.wage, sub: plan.sub, overhead: plan.overhead, other: taka(1500), pct, on, price: null, days: 15, note: "অর্ডারের সঙ্গে ২০% অগ্রিম।" }); }
+    const c = async (date: string, off: number, note: string | null) => { const { expected } = await k.api("GET", `/api/cash/expected?accountId=${this.cash}&date=${date}`); await k.api("POST", "/api/cash/count", { accountId: this.cash, date, counted: expected - taka(off), note, adjust: off !== 0 }); };
+    await c(ago(4), 50, "খুচরা চা খরচ লেখা হয়নি"); await c(ago(1), 0, null);
     // লেখার সময় সবই এইমাত্র; আটকে থাকার হিসাব ঠিক দেখাতে কাজের দিনের বিকেল বসে
     await db.tenant(k.id, async (tx) => { await tx.$executeRaw`UPDATE "WorkEntry" SET "receivedAt" = ("date" || ' 11:30')::timestamp WHERE "factoryId" = current_factory() AND "date" < ${k.today}`; await tx.$executeRaw`UPDATE "Lot" l SET "startDate" = w.d FROM (SELECT "lotId", min("date") AS d FROM "WorkEntry" WHERE "factoryId" = current_factory() AND "lotId" IS NOT NULL GROUP BY 1) w WHERE w."lotId" = l."id" AND l."factoryId" = current_factory()`; await tx.$executeRaw`UPDATE "Lot" SET "statusAt" = ("startDate" || ' 03:00')::timestamp WHERE "factoryId" = current_factory() AND "status" = 'running' AND "startDate" IS NOT NULL`; });
+    // গত মাস বন্ধ, যদি তার সব মজুরি চূড়ান্ত হয়ে থাকে
+    if (Number(k.today.slice(8)) >= 9) await k.api("POST", "/api/periods/close", { kind: "month", period: addMonths(k.today, -1).slice(0, 7), confirm: true });
   }
 }

@@ -12,5 +12,5 @@ if (want("book")) { await go("/attendance"); await p.waitForTimeout(300); await 
 if (want("work")) { await go("/work/new"); await p.getByText("শ্রমিক বা দল বাছুন").click(); await p.getByRole("button", { name: /সালমা/ }).click(); for (const k of "২৬") await p.getByRole("button", { name: k, exact: true }).click(); await shot("work"); }
 if (want("wage")) { await go("/wages"); await p.locator("a.item").nth(1).click(); await p.waitForTimeout(600); await p.locator("tr.go").nth(2).click(); await p.locator("dialog button.how, .dialog button.how").first().click().catch(() => undefined); await shot("wage"); }
 if (want("board")) { await go("/board"); await shot("board"); }
-if (want("cost")) { await go("/costing"); await shot("cost"); }
+if (want("cost")) { await go("/costing"); await p.getByRole("tab", { name: "শেষ হওয়া লট" }).click(); await p.locator("table a").first().click(); await p.getByText("পরিকল্পনা আর আসল").waitFor(); await shot("cost"); }
 await b.close();
