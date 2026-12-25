@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 const here = fileURLToPath(new URL(".", import.meta.url)), root = here + "../..", out = here + "dist";
@@ -19,7 +20,8 @@ if (process.argv.includes("app") || !process.argv[2]) {
     alias: { ...alias, "hono/cookie": shim("cookie"), },
     define: { "process.env.NODE_ENV": '"production"' }, loader: { ".node": "empty" },
   });
-  for (const f of ["pglite.wasm", "initdb.wasm", "pglite.data"]) copyFileSync(pg + f, out + "/" + f);
+  copyFileSync(pg + "initdb.wasm", out + "/initdb.wasm");
+  for (const f of ["pglite.wasm", "pglite.data"]) writeFileSync(`${out}/${f}.gz`, gzipSync(readFileSync(pg + f), { level: 9 }));
   const size = (f) => statSync(out + "/" + f).size, info = JSON.parse(readFileSync(out + "/data.json", "utf8"));
-  writeFileSync(out + "/data.json", JSON.stringify({ ...info, sizes: { wasm: size("pglite.wasm"), init: size("initdb.wasm"), fs: size("pglite.data"), data: size("data.tgz") } }));
+  writeFileSync(out + "/data.json", JSON.stringify({ ...info, sizes: { wasm: size("pglite.wasm.gz"), init: size("initdb.wasm"), fs: size("pglite.data.gz"), data: size("data.tgz") } }));
 }

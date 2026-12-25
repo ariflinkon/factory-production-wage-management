@@ -2,7 +2,7 @@
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const digits = (s: string) => esc(s).replace(/[০-৯]/g, (d) => `<i>${d}</i>`);
 const self = globalThis as any;
-export const page = (body: string, style = "") => `<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>কাগজ</title><style>@font-face{font-family:"Anek Bangla";font-weight:100 800;src:url(${self.location?.origin}/demo/font.woff2) format("woff2")}
+export const page = (body: string, style = "") => `<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>কাগজ</title><style>@font-face{font-family:"Anek Bangla";font-weight:100 800;src:url(${self.location ? new URL("font.woff2", self.location.href).href : ""}) format("woff2")}
 *{box-sizing:border-box;margin:0}body{font:13px/1.45 "Anek Bangla",sans-serif;color:#1A2027;-webkit-print-color-adjust:exact}i{font-style:normal;display:inline-block;width:.77em;text-align:center}
 table{border-collapse:collapse;width:100%}th,td{padding:3px 6px;text-align:left;vertical-align:top}th{font-weight:600}.n{text-align:right;white-space:nowrap}h1{font-size:19px;font-weight:700}h2{font-size:15px;font-weight:600}.m{color:#5B6670}
 .grid td,.grid th{border:1px solid #9AA5AE}.grid thead th{background:#EDEFF1}.grid thead{display:table-header-group}tr{break-inside:avoid}.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #263340;padding-bottom:6px;margin-bottom:8px}.head img{max-height:44px;max-width:150px}

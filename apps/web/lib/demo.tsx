@@ -4,12 +4,13 @@ import { Button, Field, Note, Pick, t, useLang } from "@k/ui";
 import { ROLE, word } from "./words";
 /** ব্রাউজারের ভেতরের ডেমো: API ও database একটি worker-এ চলে (apps/demo)। সার্ভার নেই, তাই লেখা কিছু বাইরে যায় না। */
 type Kind = { kind: string; name: string };
+const ROOT = process.env.NEXT_PUBLIC_ROOT ?? "";
 let worker: Worker | null = null, id = 0, seen: { part: number; kinds?: Kind[]; broken?: boolean } = { part: 0 };
 const wait = new Map<number, (r: Response) => void>(), heard = new Set<() => void>();
 const say = (v: Partial<typeof seen>) => { seen = { ...seen, ...v }; heard.forEach((f) => f()); };
 function run() {
   if (worker) return worker;
-  worker = new Worker("/demo/worker.js", { type: "module" });
+  worker = new Worker(`${ROOT}/demo/worker.js?v=${process.env.NEXT_PUBLIC_DEMO_V ?? ""}`, { type: "module" });
   worker.onerror = () => say({ broken: true });
   worker.onmessage = ({ data: d }) => {
     if (d.id) { wait.get(d.id)?.(new Response(d.status === 204 ? null : d.body, { status: d.status, headers: d.type ? { "Content-Type": d.type } : {} })); wait.delete(d.id); }
@@ -20,7 +21,7 @@ function run() {
 export const demoFetch = (path: string, o: { method: string; headers: Record<string, string>; body?: string }) => new Promise<Response>((ok) => { const n = ++id; wait.set(n, ok); run().postMessage({ id: n, path, ...o }); });
 const enter = (kind: string, role: string) => demoFetch("/api/demo", { method: "POST", headers: { "Content-Type": "application/json", "x-k": "1" }, body: JSON.stringify({ kind, role }) });
 const mine = () => { try { return JSON.parse(sessionStorage.getItem("demo") ?? "null") as { kind: string; role: string } | null; } catch { return null; } };
-export function leaveDemo() { sessionStorage.removeItem("demo"); location.href = "/"; }
+export function leaveDemo() { sessionStorage.removeItem("demo"); location.href = ROOT + "/"; }
 export const BUY = process.env.NEXT_PUBLIC_BUY_URL ?? "https://geckox.net/factory-production-wages#pricing";
 
 export function DemoGate({ children, top }: { children: ReactNode; top: ReactNode }) {

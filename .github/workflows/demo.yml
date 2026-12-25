@@ -1,0 +1,23 @@
+name: demo
+# সার্ভার ছাড়া চলা ডেমো বানিয়ে "demo" release-এ রাখে; সাইটের সার্ভার সেখান থেকে নেয় (apps/demo/README.md)
+on:
+  push: { paths: ["apps/demo/**", ".github/workflows/demo.yml"] }
+  workflow_dispatch: {}
+permissions: { contents: write }
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: node apps/demo/site.mjs
+      - run: tar czf demo-site.tgz -C apps/demo/site . && sha256sum demo-site.tgz | tee demo-site.tgz.sha256
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view demo >/dev/null 2>&1 || gh release create demo --prerelease --title "Demo site" --notes "The sample factory that runs in the visitor's browser. Built by the demo workflow." --target "$GITHUB_SHA"
+          gh release upload demo demo-site.tgz demo-site.tgz.sha256 --clobber
