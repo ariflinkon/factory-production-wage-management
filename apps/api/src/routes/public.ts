@@ -6,6 +6,7 @@ import { printFile } from "./docs.ts";
 import { z } from "zod";
 import type { Context } from "hono";
 import { addDays, addMonths, dhaka } from "@k/core";
+import { config } from "../lib/config.ts";
 import { api, clientIp, Fail, limit, parse, readJson, zDate } from "../lib/http.ts";
 import { db } from "../lib/db.ts";
 import { hash } from "../lib/crypto.ts";
@@ -76,3 +77,5 @@ api.post("/api/public/slip", async (c) => {
   const { factory, ...s } = docs[0]!;
   return json(c, { kind: "slip", factory: { name: factory.name, logo: factory.logo }, slip: s });
 });
+/** Android অ্যাপের ছোট ঠিকানা, যাতে সুপারভাইজারকে মুখে বলা যায়। দোকানে উঠলে শুধু APP_DOWNLOAD_URL বদলাবে। */
+api.get("/app", (c) => { c.header("Cache-Control", "no-store"); return config.appDownload ? c.redirect(config.appDownload) : c.text("Not found", 404); });

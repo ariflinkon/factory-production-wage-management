@@ -9,6 +9,14 @@ jobs:
     defaults: { run: { working-directory: deploy } }
     steps:
       - uses: actions/checkout@v4
+      # যে script আসল সার্ভার বসায়, সেটিই এখানে চলে; আবার চালালে চাবি বদলায় না
+      - name: server.sh
+        run: |
+          sudo KARKHANA_DIR="$GITHUB_WORKSPACE" sh server.sh localhost
+          a=$(sudo sha256sum .env); sudo KARKHANA_DIR="$GITHUB_WORKSPACE" sh server.sh localhost; test "$a" = "$(sudo sha256sum .env)"
+          test "$(sudo stat -c %a .env)" = 600 && ! sudo grep -E '^(PG_ADMIN_PASSWORD|DATA_KEY|GECKOX_TOOL_SECRET)=$' .env
+          curl -fsSk https://localhost/healthz
+          sudo docker compose down -v && sudo rm .env /etc/cron.d/karkhana
       - run: |
           cp env.example .env
           for k in PG_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_PLATFORM_PASSWORD GECKOX_TOOL_SECRET; do sed -i "s/^$k=.*/$k=$(openssl rand -hex 24)/" .env; done

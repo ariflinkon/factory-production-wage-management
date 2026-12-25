@@ -1,0 +1,42 @@
+# গ্রাহকের জন্য স্বাক্ষর করা APK ও Play Store-এর AAB। চাবি repository secret-এ: KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS।
+# চাবি না থাকলে সাময়িক চাবি দিয়ে বানিয়ে শুধু দেখে যে release build হয়; সেই ফাইল রাখা হয় না, কারণ পরে update বসত না।
+name: android-release
+on:
+  push: { branches: ["**"], paths: [".github/workflows/android-release.yml", "apps/mobile/android/app/**"] }
+  workflow_dispatch: { inputs: { api_url: { description: "সার্ভারের ঠিকানা (https)", required: true, default: "https://karkhana.geckox.net" } } }
+permissions: { contents: read }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { KS: "${{ secrets.KEYSTORE_B64 }}", APP_BUILD: "${{ github.run_number }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web && pnpm exec cap sync android
+        working-directory: apps/mobile
+        # ঠিকানা দিলে নাম ও রং ওই চলমান সার্ভার থেকে আসে, তাই push-এর পরীক্ষায় ঠিকানা থাকে না
+        env: { RELEASE: "${{ inputs.api_url && '1' }}", API_URL: "${{ inputs.api_url }}" }
+      - name: চাবি
+        env: { PASS: "${{ secrets.KEYSTORE_PASSWORD }}", ALIAS: "${{ secrets.KEY_ALIAS }}" }
+        run: |
+          f="$RUNNER_TEMP/release.jks"
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$f"; else
+            PASS=$(openssl rand -hex 16); ALIAS=test; echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$f" -alias test -keyalg RSA -keysize 2048 -validity 2 -storepass "$PASS" -keypass "$PASS" -dname CN=test
+          fi
+          { echo "KEYSTORE_FILE=$f"; echo "KEYSTORE_PASSWORD=$PASS"; echo "KEY_PASSWORD=$PASS"; echo "KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew assembleRelease bundleRelease --no-daemon
+        working-directory: apps/mobile/android
+      - run: |
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"/apksigner verify --print-certs "$apk" | head -3
+          mkdir out && cp "$apk" out/karkhana.apk && cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab out/karkhana.aab && (cd out && sha256sum * | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: env.KS != '' && inputs.api_url
+        with: { name: karkhana-release, path: out, retention-days: 90 }

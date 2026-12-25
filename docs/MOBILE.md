@@ -7,6 +7,10 @@ GitHub → Actions → **android** → শেষ সবুজ run → Artifacts 
 
 ঠিকানা আগে থেকে বসিয়ে বানাতে: Actions → android → **Run workflow** → ঠিকানা লিখুন।
 
+## গ্রাহকের APK, Play Store ছাড়া
+Actions → **android-release** → Run workflow। আগে repository secret-এ চাবি লাগে: `KEYSTORE_B64` (`base64 -w0 karkhana.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`। Artifact `karkhana-release`-এ APK, AAB ও SHA-256 থাকে।
+APK-টি GeckoX অ্যাডমিনে পণ্যের **Releases** পাতায় তুলে প্রকাশ করুন, আর সার্ভারের `.env`-এ `APP_DOWNLOAD_URL=https://geckox.net/downloads/geckox-karkhana/android`। যাঁর প্যাকেজে অ্যাপ আছে তিনি সফটওয়্যারে লিংক পান, `আপনার-domain/app` ঠিকানাও চলে। Play Store-এ উঠলে শুধু এই ঠিকানাটি বদলাবেন।
+
 ## Play Store-এর build
 নিজের কম্পিউটারে লাগবে Node 24, JDK 21 ও Android SDK 37।
 ```

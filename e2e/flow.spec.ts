@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { APP, appIn, btn, owner, setup, WEB, webIn } from "./kit.ts";
+import { APP, appIn, btn, day, owner, setup, WEB, webIn } from "./kit.ts";
+/** চলতি সপ্তাহ। সপ্তাহের শেষ দিনে (শুক্রবার) পুরো সপ্তাহই থাকে, তাই "আজ পর্যন্ত" লেখা তখন দেখায় না; দুই ক্ষেত্রেই মেয়াদ আজকের তারিখে শেষ। */
+const thisWeek = (p: Page) => new Date(`${day(0)}T00:00:00Z`).getUTCDay() === 5 ? p.locator("button.choice").filter({ hasText: new RegExp(`– ${digits(day(0).split("-").reverse().join("/"))}$`) }) : btn(p, /আজ পর্যন্ত/);
+const digits = (s: string) => s.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]!);
 /** সেটআপ থেকে মজুরি পরিশোধ ও স্লিপ, শুধু পর্দা চেপে */
 async function whole(p: Page) {
   await setup(p); await btn(p, "সেটআপ শেষ").click();
@@ -17,7 +20,7 @@ async function whole(p: Page) {
   await p.getByLabel("টাকা", { exact: true }).fill("100"); await btn(p, /^(অগ্রিম দিন|সেভ করুন)$/).last().click();
   await expect(p.getByText("করিম").first()).toBeVisible();
   await p.goto(p.url().replace(/\/advances.*/, "/wages?new=1"));
-  await btn(p, new RegExp("আজ পর্যন্ত")).click(); await btn(p, "হিসাব করুন").click();
+  await thisWeek(p).click(); await btn(p, "হিসাব করুন").click();
   await p.waitForURL(/wages\/run\?id=/); await expect(p.getByText("হাতে দিতে হবে")).toBeVisible();
   for (const b of ["যাচাই করেছি", "হিসাব চূড়ান্ত করুন"]) { await btn(p, b).first().click(); await btn(p, "হ্যাঁ, করুন").click(); }
   await p.getByRole("tab", { name: "টাকা দিন" }).click(); await btn(p, /জনকে .* দিলাম$/).click(); await btn(p, "হ্যাঁ, করুন").click();
@@ -87,7 +90,7 @@ test("ধীর নেটে শ্রমিকের তালিকা দে�
   const o = await owner("cloud"); await webIn(page, o.id); await setup(page);
   await page.route("**/api/workers", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
   const late = page.waitForResponse((r) => r.url().endsWith("/api/workers"));
-  await page.goto(`${WEB}/wages?new=1`); const now = btn(page, /আজ পর্যন্ত/); await now.click();
+  await page.goto(`${WEB}/wages?new=1`); const now = thisWeek(page); await now.click();
   await late; await page.waitForTimeout(300); await expect(now).toHaveAttribute("aria-pressed", "true");
 });
 test("চালান, বিল, টাকা পাওয়া, খরচ ও রিপোর্ট পর্দা থেকে; শেয়ার লিংকে শুধু বিল", async ({ browser }) => {
