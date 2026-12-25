@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ago, api, caller, db, factory, ok, taka } from "./kit.ts";
 import { newSession } from "../src/lib/session.ts";
 import { FakeHub } from "./fake-hub.ts";
+import { checkColours, THEMES } from "../src/lib/brand.ts";
+import { platformSetting, savePlatformSetting } from "../src/lib/platform.ts";
 import { quote } from "../src/lib/plans.ts";
 import { applyAccess } from "../src/lib/geckox.ts";
 const hub = new FakeHub(); let admin: (m: string, p: string, b?: unknown) => Promise<{ status: number; body: any }>;
@@ -47,6 +49,27 @@ describe("প্যাকেজ, দাম ও সুপার অ্যাড�
     expect([b.name, b.color]).toEqual(["নতুন নাম", "#1F5C3A"]);
     expect((await api.request(b.logoLight)).headers.get("content-type")).toBe("image/png");
     await ok(admin("PUT", "/brand", { name: "উৎপাদন ও মজুরি", nameEn: "Production & Wages", color: "#C2480A", logoLight: null }));
+  });
+  it("GeckoX-এর Branding পাতা: রং, টাইটেল, ফন্ট, আইকন ও আগেরটায় ফেরা", async () => {
+    const start = await platformSetting("brand"), site = async (p: string, b: object = {}) => { const r = await post("/site/admin/branding" + p, b); return { status: r.status, body: await r.json() as any }; };
+    expect((await api.request("/site/admin/branding/save", { method: "POST", body: "{}" })).status).toBe(401);
+    expect((await site("")).body).toMatchObject({ themes: expect.any(Array), title: null, font: "anek" });
+    for (const t of THEMES) checkColours(t.main, t.accent);
+    const names = { name: "হিসাব ঘর", name_en: "Hisab Ghor" }, png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    expect((await site("/save", { ...names, main: "#FFD23F" })).body.message).toMatch(/main colour cannot be read/);
+    expect((await site("/save", { ...names, accent: "#3A4A55" })).body.message).toMatch(/supporting colour cannot be read/);
+    expect((await site("/save", { ...names, font: "comic" })).status).toBe(422);
+    const s = await site("/save", { ...names, title: "হিসাব ঘর, কারখানার খাতা", title_en: "", main: "#1D5FA8", accent: "#7FB8F0", font: "baloo", font_en: "inter", pictures: { app: png, favicon: png } });
+    expect(s.body).toMatchObject({ main: "#1D5FA8", before: { name: start.name }, pictures: { app: expect.stringContaining("/brand/app") } });
+    const b = await (await api.request("/api/brand")).json() as any;
+    expect([b.title, b.titleEn, b.accent, b.letters.map((l: any) => l.family)]).toEqual(["হিসাব ঘর, কারখানার খাতা", "Hisab Ghor", "#7FB8F0", ["Inter", "Baloo Da 2"]]);
+    expect(await (await api.request("/app.webmanifest")).json()).toMatchObject({ name: "হিসাব ঘর, কারখানার খাতা", icons: [{ src: b.app }, {}] });
+    expect(await (await api.request("/mark/1d5fa8-7fb8f0.svg")).text()).toContain("হি</text>");
+    // আমাদের অ্যাডমিনে রং বদলালে টাইটেল ও ফন্ট থাকে, আগের রঙে আঁকা আইকন যায়
+    await ok(admin("PUT", "/brand", { name: "হিসাব ঘর", nameEn: "Hisab Ghor", color: "#1F6B45" }));
+    expect((await site("")).body).toMatchObject({ title: "হিসাব ঘর, কারখানার খাতা", font: "baloo", pictures: { app: null } });
+    expect((await site("/back")).body.main).toBe("#1D5FA8"); expect((await site("/back")).body.main).toBe("#1F6B45");
+    await savePlatformSetting("brand", start, "test");
   });
   it("হাতে প্যাকেজ, সাপোর্টের অনুমতি, শুধু দেখা", async () => {
     const f = await factory();

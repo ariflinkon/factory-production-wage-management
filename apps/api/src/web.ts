@@ -21,6 +21,7 @@ export async function serveWeb(c: Context): Promise<Response> {
     const file = join(config.webDir, t);
     if (!file.startsWith(config.webDir) || !(await stat(file).catch(() => null))?.isFile()) continue;
     const ext = extname(file), body = await readFile(file), h: Record<string, string> = { "Content-Type": TYPE[ext] ?? "application/octet-stream", "Cache-Control": t.includes("_next/static") || ext === ".woff2" ? "public, max-age=31536000, immutable" : "no-cache" };
+    if (t.includes("brand-fonts")) h["Access-Control-Allow-Origin"] = "*"; // GeckoX-এর Branding পাতার প্রিভিউ
     if (ext === ".html") { h["Content-Security-Policy"] = await csp(file, body.toString(), t === "about.html"); h["X-Frame-Options"] = "DENY"; h["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"; if (/^\/?(w|s|tv|join)\.html/.test(t)) h["X-Robots-Tag"] = "noindex, nofollow"; }
     return new Response(new Uint8Array(body), { status: t === "404.html" ? 404 : 200, headers: h });
   }

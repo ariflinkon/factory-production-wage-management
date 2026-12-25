@@ -1,9 +1,8 @@
 /** GeckoX Hub থেকে আসা signed call: সেটআপ, প্যাকেজ বদল, দূর থেকে logout। চুক্তি: docs/online-tools.md */
-import { api, parse } from "../lib/http.ts";
+import { api, Fail, parse } from "../lib/http.ts";
 import { z } from "zod";
 import { db } from "../lib/db.ts";
-import { config } from "../lib/config.ts";
-import { platformSetting, publicBrand } from "../lib/platform.ts";
+import { brandBack, brandPage, face, FONTS, saveBrand } from "../lib/brand.ts";
 import { applyAccess, fromHub, refreshAccess } from "../lib/geckox.ts";
 import { createFactory } from "../lib/setup.ts";
 import { TEMPLATES } from "../lib/templates.ts";
@@ -27,8 +26,17 @@ api.post("/site/setup/save", async (c) => {
 });
 api.post("/site/access-changed", async (c) => { const d = parse(z.object({ user: z.number() }).loose(), await fromHub(c)), f = await owner(d); if (f) await refreshAccess(f.id, true).catch(() => undefined); return c.json({ ok: true }); });
 api.post("/site/sign-out", async (c) => { const d = await fromHub(c), o = await db.platform.ownerAccount.findUnique({ where: { externalId: String(d.user) } }); if (o) await db.platform.session.updateMany({ where: { ownerId: o.id, revokedAt: null }, data: { revokedAt: new Date() } }); return c.json({ ok: true }); });
-/** GeckoX-এর login পাতা ও ইমেইল আমাদের নাম, লোগো ও রঙে দেখায়। mail PNG হতে হয়, কারণ ইমেইলে SVG দেখায় না। */
-api.post("/site/face", async (c) => {
-  await fromHub(c); const b = await publicBrand(), raw = await platformSetting("brand"), at = (p: string | null) => p && config.appUrl + p;
-  return c.json({ name: b.name, name_en: b.nameEn, pictures: { light: at(b.logoLight), dark: at(b.logoDark), icon: at(b.icon), favicon: at(b.favicon), mail: raw.logoLight?.mime === "image/png" ? at(b.logoLight) : null }, colours: { main: b.color, accent: "#f28c4b", deep: "#263340", ground: "#f4f5f6", ink: "#1a2027" } });
+api.post("/site/face", async (c) => { await fromHub(c); return c.json(await face()); });
+/** GeckoX-এর অ্যাডমিনের Branding পাতা। সেখানে ভুলের কথা ইংরেজিতে, message-এ যায়। */
+const zHex = z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(), zTitle = z.string().trim().max(80).nullish(), pick = (k: "font" | "fontEn") => z.enum(Object.keys(FONTS[k]) as [string, ...string[]]).nullish();
+const zLook = z.object({ name: z.string().trim().min(2).max(60), name_en: z.string().trim().min(2).max(60), title: zTitle, title_en: zTitle, main: zHex, accent: zHex, font: pick("font"), font_en: pick("fontEn"), pictures: z.partialRecord(z.enum(["light", "dark", "icon", "favicon", "mail", "app"]), z.string().max(2_900_000).nullable()).optional() });
+const PIC: Record<string, string> = { light: "logoLight", dark: "logoDark" }, title = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
+api.post("/site/admin/branding", async (c) => { await fromHub(c); return c.json(await brandPage()); });
+api.post("/site/admin/branding/save", async (c) => {
+  const r = zLook.safeParse(await fromHub(c));
+  if (!r.success) return c.json({ message: `Not saved: ${r.error.issues[0]!.path.join(".")} is not right.` }, 422);
+  const { pictures, ...d } = r.data;
+  try { await saveBrand({ name: d.name, nameEn: d.name_en, title: title(d.title), titleEn: title(d.title_en), color: d.main ?? undefined, accent: d.accent ?? undefined, font: d.font ?? undefined, fontEn: d.font_en ?? undefined, ...Object.fromEntries(Object.entries(pictures ?? {}).map(([k, v]) => [PIC[k] ?? k, v])) }, "geckox.net"); } catch (e) { if (e instanceof Fail) return c.json({ message: e.en }, 422); throw e; }
+  return c.json(await brandPage());
 });
+api.post("/site/admin/branding/back", async (c) => { await fromHub(c); return (await brandBack("geckox.net")) ? c.json(await brandPage()) : c.json({ message: "There is no look before this one." }, 422); });
