@@ -147,7 +147,7 @@ api.get("/api/me", async (c) => {
     me: { id: me.memberId, name: me.name, role: me.role, client: me.client, teamIds: me.teamIds, workerId: me.workerId, support: me.support, perms: PERMS.filter((p) => can(me.role, p, me.opt)) },
     factory: { id: f.id, name: f.name, kind: f.kind, mode: f.mode, modules: f.modules, setupStep: f.setupStep, isDemo: f.isDemo, logo: !!f.logoFile, locale: f.locale },
     // অ্যাপের উত্তরে দাম বা কেনার লিংক নেই
-    package: { kind: sub.package, blocked, trial: sub.trial, state: sub.state, endsAt: sub.endsAt, daysLeft: Math.ceil((sub.endsAt.getTime() - Date.now()) / 86_400_000), workerLimit: sub.workerLimit, features: ["production", "costing", "units"].filter((k) => hasFeature(sub.features, k)), ...(me.client === "web" && me.role === "owner" ? { plansUrl: plansUrl() } : {}) },
+    package: { kind: sub.package, blocked, trial: sub.trial, state: sub.state, endsAt: sub.endsAt, daysLeft: Math.ceil((sub.endsAt.getTime() - Date.now()) / 86_400_000), workerLimit: sub.workerLimit, features: ["production", "costing", "units"].filter((k) => hasFeature(sub.features, k)), ...(me.client === "web" && me.role === "owner" ? { plansUrl: plansUrl() } : {}), ...(sub.package !== "cloud" && !f.isDemo && config.appDownload ? { appUrl: `${config.appUrl}/app` } : {}) },
     brand: await publicBrand(), support, ...(await (async () => { const c = await openChannels(sub.package); return c.length ? { channels: c } : {}; })()), ...(!me.demo && (await aiReady()) ? { ai: true } : {}), ...data,
   })));
 });

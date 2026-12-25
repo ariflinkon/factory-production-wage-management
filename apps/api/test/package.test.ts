@@ -5,6 +5,7 @@ import { FakeHub } from "./fake-hub.ts";
 import { checkColours, THEMES } from "../src/lib/brand.ts";
 import { platformSetting, savePlatformSetting } from "../src/lib/platform.ts";
 import { quote } from "../src/lib/plans.ts";
+import { config } from "../src/lib/config.ts";
 import { applyAccess } from "../src/lib/geckox.ts";
 const hub = new FakeHub(); let admin: (m: string, p: string, b?: unknown) => Promise<{ status: number; body: any }>;
 beforeAll(async () => {
@@ -34,6 +35,17 @@ describe("প্যাকেজ, দাম ও সুপার অ্যাড�
     await db.platform.coupon.create({ data: { code: "EID" + f.ext, percent: 10 } });
     await db.platform.subscription.update({ where: { factoryId: f.id }, data: { trial: true } });
     expect((await quote(f.id, { ...want, coupon: "eid" + f.ext }, ago(0))).pay).toBe(taka("1080"));
+  });
+  it("Android অ্যাপের লিংক শুধু যার প্যাকেজে অ্যাপ আছে সে পায়; ঠিকানা না বসালে কেউ পায় না", async () => {
+    const f = await factory(), link = async () => (await ok(f.owner("GET", "/api/me"))).package.appUrl, pack = (p: string) => db.platform.subscription.update({ where: { factoryId: f.id }, data: { package: p } });
+    expect(await link()).toBeUndefined(); expect((await api.request("/app")).status).toBe(404);
+    config.appDownload = "https://files.example/app.apk";
+    try {
+      const r = await api.request("/app"); expect([r.status, r.headers.get("location")]).toEqual([302, "https://files.example/app.apk"]);
+      expect(await link()).toBe(`${config.appUrl}/app`);
+      await pack("mobile"); expect(await link()).toBe(`${config.appUrl}/app`);
+      await pack("cloud"); expect(await link()).toBeUndefined();
+    } finally { config.appDownload = null; }
   });
   it("T12 অটো চ্যানেল অফ: চিহ্ন নেই, API বন্ধ; ব্র্যান্ড বদলালে কাস্টমার নতুনটি দেখে", async () => {
     const f = await factory(), me = await ok(f.owner("GET", "/api/me"));

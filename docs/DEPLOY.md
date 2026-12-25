@@ -7,7 +7,14 @@
 - একটি domain বা subdomain, যার A record এই সার্ভারে। উদাহরণে `karkhana.geckox.net`; গ্রাহকের চোখে GeckoX না রাখতে চাইলে নিজস্ব domain নিন।
 - backup রাখার আলাদা জায়গা (Cloudflare R2 বা যেকোনো S3)।
 
-## প্রথমবার
+## প্রথমবার, এক কমান্ডে
+```
+curl -fsSL https://raw.githubusercontent.com/ariflinkon/factory-production-wage-management/HEAD/deploy/server.sh -o server.sh
+sh server.sh karkhana.geckox.net
+```
+root হয়ে চালান। Docker, চাবিসহ `.env`, database, ডেমো কারখানা ও নিচের cron সব বসে। আবার চালালে শুধু নতুন version বসে। শেষে `.env`-এর কপি সার্ভারের বাইরে রাখুন, আর `GECKOX_TOOL_SECRET` GeckoX-এর `.env`-এ বসান।
+
+## প্রথমবার, হাতে
 ```
 curl -fsSL https://get.docker.com | sh
 git clone https://github.com/ariflinkon/factory-production-wage-management karkhana && cd karkhana/deploy
@@ -21,6 +28,7 @@ cp env.example .env && chmod 600 .env
 | `PG_ADMIN_PASSWORD`, `DB_*_PASSWORD` | চারটি আলাদা: `openssl rand -hex 24` |
 | `DATA_KEY`, `HASH_KEY`, `BACKUP_KEY` | তিনটি আলাদা: `openssl rand -base64 32`। **কপি সার্ভারের বাইরে রাখুন। হারালে NID, ছবি, মোবাইল ও backup কেউ খুলতে পারবে না।** |
 | `GECKOX_TOOL_SECRET` | `openssl rand -hex 32`; GeckoX-এর `.env`-এও একই মান |
+| `APP_DOWNLOAD_URL` | Android অ্যাপ নামানোর ঠিকানা; ফাঁকা থাকলে গ্রাহক লিংক দেখে না ([MOBILE.md](MOBILE.md)) |
 | `BACKUP_REMOTE`, `RCLONE_CONFIG_*` | backup-এর আলাদা জায়গা |
 | `DEMO` | `1` হলে ডেমো কারখানা থাকে, প্রতি রাতে নতুন হয় |
 
@@ -60,9 +68,9 @@ docker compose run --rm --entrypoint node backup scripts/migrate-down.mjs 0007_u
 আলাদা সার্ভার বা আলাদা ফোল্ডার, আলাদা `.env`: `APP_ENV=staging`, নিজের `SITE`, নিজের চাবি। **আসল গ্রাহকের backup staging-এ ফেরাবেন না**; `seed` দিয়ে ডেমো কারখানা নিন।
 
 ## GeckoX-এর সঙ্গে চালু করা
-দুই repo-তেই কাজ `claude/project-thread-bornc5` branch-এ, live-এ কিছু বদলানো হয়নি। ক্রম জরুরি:
-1. **GeckoX-License-Panel:** database backup, branch merge ও deploy, database update চালান। ১৫টি প্ল্যান আসবে।
-2. **GeckoX-Business-Hub:** backup, branch merge ও deploy, `php artisan migrate`। `.env`-এ `KARKHANA_URL` ও `KARKHANA_TOOL_SECRET` (আমাদের `GECKOX_TOOL_SECRET`-এর সমান)।
+License Panel-এর ১৫টি প্ল্যান ও GeckoX-এর কোড আগে থেকেই চালু। ক্রম জরুরি:
+1. অ্যাপ: স্বাক্ষর করা APK বানিয়ে GeckoX অ্যাডমিনে পণ্যের Releases পাতায় প্রকাশ করুন, এখানে `APP_DOWNLOAD_URL` বসান।
+2. **GeckoX-Business-Hub:** backup, তারপর `.env`-এ `KARKHANA_URL` ও `KARKHANA_TOOL_SECRET` (আমাদের `GECKOX_TOOL_SECRET`-এর সমান)।
 3. আমাদের সুপার অ্যাডমিনে দাম সেভ করুন। ১০ মিনিটের মধ্যে GeckoX-এ দাম আসে। তাড়া থাকলে `php artisan geckox:tool-prices`।
 4. GeckoX অ্যাডমিনে পণ্যের লেখা দেখে "চালু" করুন। login পাতা ও ইমেইল নিজে থেকেই আমাদের নাম, লোগো ও রঙে দেখায় (সুপার অ্যাডমিনের "ব্র্যান্ড" থেকে)।
 5. নিজের account দিয়ে ট্রায়াল, তারপর সবচেয়ে ছোট প্যাকেজ কিনে একবার পুরো পথ দেখুন।
