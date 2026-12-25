@@ -1,16 +1,17 @@
 import { z } from "zod";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
-import { contrast, dhaka, addDays, PACKAGES } from "@k/core";
+import { dhaka, addDays, PACKAGES } from "@k/core";
 import { api, bad, clientIp, Fail, limit, notFound, parse, readJson, route, subscriptionOf, zDate, zId, zMoney } from "../lib/http.ts";
 import { db } from "../lib/db.ts";
 import { hash } from "../lib/crypto.ts";
 import { cookie, newSession } from "../lib/session.ts";
 import { devicesAfter, fromHub, plansUrl } from "../lib/geckox.ts";
+import { manifest, mark, PICS, saveBrand } from "../lib/brand.ts";
 import { platformSetting, publicBrand, savePlatformSetting } from "../lib/platform.ts";
 import { CHANNELS, configured, openChannels, sendMessage } from "../lib/channels.ts";
 import { activePrices, quote, savePrices } from "../lib/plans.ts";
-import { decodeUpload, getRaw, putRaw } from "../lib/files.ts";
+import { getRaw } from "../lib/files.ts";
 import { TEMPLATES } from "../lib/templates.ts";
 import { DEFAULT_LAW } from "@k/core";
 
@@ -40,21 +41,18 @@ admin("get", "/coupons", null, () => db.platform.coupon.findMany({ orderBy: { cr
 admin("post", "/coupons", zCoupon, async (a) => { if (!!a.body.percent === !!a.body.amount) throw bad("শতাংশ অথবা টাকা, একটি দিন।", "Give either a percent or an amount."); const r = await db.platform.coupon.upsert({ where: { code: a.body.code }, create: a.body, update: a.body }); await a.log("coupon", null, { code: r.code }); return r; });
 
 /** ---------- ব্র্যান্ড ---------- */
-const PICS = ["logoLight", "logoDark", "icon", "favicon"] as const;
 const zPic = z.string().max(1_500_000).nullish();
 admin("get", "/brand", null, async () => ({ ...(await publicBrand()), support: await platformSetting("support") }));
 admin("put", "/brand", z.object({ name: z.string().trim().min(2, "নাম লিখুন।").max(60), nameEn: z.string().trim().min(2).max(60), color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "রং #C2480A এভাবে দিন।"), logoLight: zPic, logoDark: zPic, icon: zPic, favicon: zPic, whatsapp: z.string().max(20).nullish() }), async (a) => {
-  // বাটনে সাদা লেখা ও হালকা জমিনে রঙিন লেখা, দুটোই পড়া যেতে হবে (WCAG AA ৪.৫)
-  const worst = Math.min(contrast(a.body.color, "#FFFFFF"), contrast(a.body.color, "#F4F5F6"));
-  if (worst < 4.5) throw bad(`এই রঙে সাদা লেখা পড়া যায় না (contrast ${worst.toFixed(1)}, লাগবে ৪.৫)। আরও গাঢ় রং দিন।`, `Contrast is ${worst.toFixed(1)}; at least 4.5 is needed. Pick a darker colour.`, "CONTRAST");
-  const old = await platformSetting("brand"), version = (old.version ?? 0) + 1, next: any = { ...old, name: a.body.name, nameEn: a.body.nameEn, color: a.body.color, version };
-  for (const k of PICS) { const v = a.body[k]; if (v === null) next[k] = null; else if (v) { const up = decodeUpload(v, { max: 1_000_000 }); await putRaw(`platform/${k}-${version}`, up.bytes); next[k] = { path: `platform/${k}-${version}`, mime: up.mime }; } }
-  await savePlatformSetting("brand", next, a.name);
+  const { whatsapp: _w, ...look } = a.body;
+  await saveBrand(look, a.name);
   if (a.body.whatsapp !== undefined) await savePlatformSetting("support", { whatsapp: a.body.whatsapp || null }, a.name);
   await a.log("brand", null, { name: a.body.name, color: a.body.color });
   return publicBrand();
 });
 api.get("/brand/:kind", async (c) => { const b = await platformSetting("brand"), k = c.req.param("kind"); if (!(PICS as readonly string[]).includes(k) || !b[k]) return c.notFound(); return new Response(new Uint8Array(await getRaw(b[k].path)), { headers: { "Content-Type": b[k].mime, "Cache-Control": "public, max-age=31536000, immutable" } }); });
+api.get("/mark/:file{[0-9a-fA-F]{6}-[0-9a-fA-F]{6}\\.svg}", async (c) => new Response(await mark(c.req.param("file").slice(0, 6)), { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=300", "Content-Security-Policy": "default-src 'none'; sandbox" } }));
+api.get("/app.webmanifest", async () => new Response(JSON.stringify(await manifest()), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" } }));
 
 /** ---------- সুইচ: চ্যানেল, AI, ফিচার, pixel ---------- */
 const zCh = z.object({ on: z.boolean(), packages: z.array(z.enum(["mobile", "cloud", "both"])), quota: z.number().int().min(0).max(1_000_000) });

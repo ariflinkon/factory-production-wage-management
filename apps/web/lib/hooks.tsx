@@ -28,7 +28,7 @@ export function useBusy() {
   return { busy, run };
 }
 export interface Me { me: { id: string; name: string; role: string; client: string; teamIds: string[]; perms: string[]; support: boolean }; factory: { id: string; name: string; kind: string; mode: "simple" | "full"; modules: string[]; setupStep: number; isDemo: boolean; logo: boolean; locale: string }; package: { kind: string; blocked: boolean; trial: boolean; state: string; endsAt: string; daysLeft: number; workerLimit: number | null; features: string[]; plansUrl?: string }; brand: Brand; support: { whatsapp: string | null }; settings: { weekStart: number; weekly: number[]; vatOn?: boolean; vatBp?: number }; unread: number; ask: any; announcements: any[]; ai?: boolean }
-export interface Brand { name: string; nameEn: string; color: string; logoLight: string | null; logoDark: string | null; icon: string | null; favicon: string | null }
+export interface Brand { name: string; nameEn: string; title?: string; titleEn?: string; color: string; accent?: string; letters?: { family: string; file: string; range: string }[]; logoLight: string | null; logoDark: string | null; icon: string | null; favicon: string | null; app?: string | null }
 export const MeCtx = createContext<{ me: Me; reload: () => Promise<void> } | null>(null);
 export const useMe = () => { const c = useContext(MeCtx); if (!c) throw new Error("me"); return c; };
 export const useCan = () => { const { me } = useMe(); return (p: string) => me.me.perms.includes(p); };

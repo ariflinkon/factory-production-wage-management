@@ -5,14 +5,21 @@ import { BASE, DEMO, connectServer, get, loadServer, session } from "./api";
 import type { Brand } from "./hooks";
 import dynamic from "next/dynamic";
 const Gate = DEMO ? dynamic(() => import("./demo").then((m) => m.DemoGate), { ssr: false }) : null;
-let brand: Brand = { name: "উৎপাদন ও মজুরি", nameEn: "Production & Wages", color: "#C2480A", logoLight: null, logoDark: null, icon: null, favicon: null };
+let brand: Brand = { name: "উৎপাদন ও মজুরি", nameEn: "Production & Wages", title: "কারখানার উৎপাদন ও মজুরি সিস্টেম", titleEn: "Factory Production & Wages System", color: "#C2480A", logoLight: null, logoDark: null, icon: null, favicon: null };
 const heard = new Set<() => void>();
 const mix = (h: string, k: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+/** ফাইলগুলো ওয়েব ও অ্যাপ দুটোতেই থাকে, তাই নেট ছাড়াও চলে */
+function fonts(l: NonNullable<Brand["letters"]>) {
+  let e = document.getElementById("brand-fonts"); if (!e) { e = document.createElement("style"); e.id = "brand-fonts"; document.head.append(e); }
+  e.textContent = l.length ? l.map((f) => `@font-face{font-family:"${f.family}";src:url("${f.file}") format("woff2");font-weight:100 900;font-display:swap;unicode-range:${f.range}}`).join("") + `html:root{--font:${l.map((f) => `"${f.family}"`).join(",")},"Anek Bangla Variable","Noto Sans Bengali",system-ui,sans-serif}` : "";
+}
 /** ব্র্যান্ড API থেকে, তাই deploy ছাড়াই ওয়েব ও অ্যাপে বদলায় */
 export function applyBrand(b: Brand) {
   brand = b; const s = document.documentElement.style;
-  s.setProperty("--accent", b.color); s.setProperty("--accent-dark", mix(b.color, 0.8));
-  document.title = b.name;
+  s.setProperty("--accent", b.color); s.setProperty("--accent-dark", mix(b.color, 0.8)); s.setProperty("--accent-soft", `color-mix(in srgb, ${b.color} 9%, white)`);
+  if (b.accent) s.setProperty("--accent-on-dark", b.accent);
+  fonts(b.letters ?? []);
+  document.title = (document.documentElement.lang === "en" ? b.titleEn : b.title) ?? b.name;
   if (b.favicon) { let l = document.querySelector<HTMLLinkElement>("link[rel=icon]"); if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.append(l); } l.href = src(b.favicon)!; }
   try { localStorage.setItem("brand", JSON.stringify(b)); } catch { /* জায়গা নেই */ }
   heard.forEach((f) => f());
@@ -37,6 +44,7 @@ export function Boot({ children }: { children: ReactNode }) {
     await session.load().catch(() => undefined);
     if (!loadServer()) { setAsk(true); return; }
     set(true);
+    if (!DEMO && !BASE && !document.querySelector("link[rel=manifest]")) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "/app.webmanifest"; document.head.append(l); }
     if (!DEMO) get<Brand>("/api/brand").then(applyBrand).catch(() => undefined);
   })(); }, [ask]);
   useLang();

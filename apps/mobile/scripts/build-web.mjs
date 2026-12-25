@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 const here = resolve(import.meta.dirname, ".."), web = resolve(here, "../web"), dist = ".next-mobile";
 const url = (process.env.API_URL ?? "").replace(/\/$/, "");
 if (process.env.RELEASE === "1" && !/^https:\/\//.test(url)) throw new Error("প্রকাশের build-এ API_URL লাগবে, https দিয়ে শুরু");
+// নাম, রং ও আইকন অ্যাডমিনের ব্র্যান্ড থেকে
+if (url) await (await import("./brand.mjs")).default(url);
 const version = process.env.APP_VERSION ?? JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).version;
 // Firebase-এর ফাইল না থাকলে অ্যাপ notification চাইবে না
 const push = existsSync(resolve(here, "android/app/google-services.json")) ? "1" : "0";
