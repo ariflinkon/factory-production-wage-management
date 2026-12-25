@@ -88,6 +88,30 @@ importers:
         specifier: ^5
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.16))
 
+  apps/demo:
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.4
+        version: 0.6.4
+      '@k/api':
+        specifier: workspace:*
+        version: link:../api
+      '@noble/ciphers':
+        specifier: ^2
+        version: 2.5.0
+      '@noble/hashes':
+        specifier: ^2
+        version: 2.5.1
+      buffer:
+        specifier: ^6
+        version: 6.0.3
+      esbuild:
+        specifier: ^0.25
+        version: 0.25.12
+      pg-types:
+        specifier: ^2
+        version: 2.2.0
+
   apps/mobile:
     dependencies:
       '@capacitor-community/sqlite':
@@ -295,6 +319,9 @@ packages:
 
   '@electric-sql/pglite@0.4.3':
     resolution: {integrity: sha512-ichuWTgtd4mOM1G4SpyGJa5trT03lWbMypDV0fUXUCXg5hiHqVAz/bZyV68NqmkLB7WcYmj1RMJVSp8HV/v/ZQ==}
+
+  '@electric-sql/pglite@0.6.4':
+    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -991,6 +1018,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@2.5.1':
+    resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
+    engines: {node: '>= 20.19.0'}
+
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
@@ -1631,6 +1666,9 @@ packages:
 
   buffer@5.7.1:
     resolution: {integrity: sha512-EHcyIPBQ4BSGlvjB16k5KgAJ27CIsHY/2JBmCRReo48y9rQ3MaUzWX3KVlBa4U7MyX02HdVj0K7C3WaB3ju7FQ==}
+
+  buffer@6.0.3:
+    resolution: {integrity: sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==}
 
   buffers@0.1.1:
     resolution: {integrity: sha512-9q/rDEGSb/Qsvv2qvzIzdluL5k7AaJOTrw23z9reQthrbF7is4CtlT0DXyO1oei2DCp4uojjzQ7igaSHp1kAEQ==}
@@ -3541,6 +3579,8 @@ snapshots:
 
   '@electric-sql/pglite@0.4.3': {}
 
+  '@electric-sql/pglite@0.6.4': {}
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
@@ -4057,6 +4097,10 @@ snapshots:
 
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
+
+  '@noble/ciphers@2.5.0': {}
+
+  '@noble/hashes@2.5.1': {}
 
   '@opentelemetry/api@1.10.0': {}
 
@@ -4748,6 +4792,11 @@ snapshots:
   buffer-indexof-polyfill@1.0.2: {}
 
   buffer@5.7.1:
+    dependencies:
+      base64-js: 1.5.1
+      ieee754: 1.2.1
+
+  buffer@6.0.3:
     dependencies:
       base64-js: 1.5.1
       ieee754: 1.2.1

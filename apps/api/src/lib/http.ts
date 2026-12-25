@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
+import { getCookie } from "hono/cookie";
 import { routePath } from "hono/route";
 import { z } from "zod";
 import { can, dhaka, packageAllows, scopeOf, subscriptionState, type ClientKind, type Options, type PackageKind, type Perm, type Role, bn as toBangla } from "@k/core";
@@ -60,10 +61,10 @@ export async function limit(key: string, max: number, seconds: number): Promise<
 export function readToken(c: Context): string | null {
   const h = c.req.header("authorization");
   if (h?.startsWith("Bearer ")) return h.slice(7);
-  const m = /(?:^|;\s*)ks=([\w-]+)/.exec(c.req.header("cookie") ?? "");
-  if (!m) return null;
+  const s = getCookie(c, "ks");
+  if (!s) return null;
   if (!["GET", "HEAD"].includes(c.req.method) && c.req.header("x-k") !== "1") throw new Fail(403, "CSRF", "পেজটি নতুন করে খুলে আবার চেষ্টা করুন।", "Reload the page and try again.");
-  return m[1]!;
+  return s;
 }
 export async function findSession(c: Context) {
   const t = readToken(c);

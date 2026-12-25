@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Field, Input, Note, Overlay, setLang, t, useLang, type Lang } from "@k/ui";
-import { BASE, connectServer, get, loadServer, session } from "./api";
+import { BASE, DEMO, connectServer, get, loadServer, session } from "./api";
 import type { Brand } from "./hooks";
+import dynamic from "next/dynamic";
+const Gate = DEMO ? dynamic(() => import("./demo").then((m) => m.DemoGate), { ssr: false }) : null;
 let brand: Brand = { name: "উৎপাদন ও মজুরি", nameEn: "Production & Wages", color: "#C2480A", logoLight: null, logoDark: null, icon: null, favicon: null };
 const heard = new Set<() => void>();
 const mix = (h: string, k: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
@@ -35,8 +37,8 @@ export function Boot({ children }: { children: ReactNode }) {
     await session.load().catch(() => undefined);
     if (!loadServer()) { setAsk(true); return; }
     set(true);
-    get<Brand>("/api/brand").then(applyBrand).catch(() => undefined);
+    if (!DEMO) get<Brand>("/api/brand").then(applyBrand).catch(() => undefined);
   })(); }, [ask]);
   useLang();
-  return <>{ask ? <Server onDone={() => setAsk(false)} /> : ready ? children : <div style={{ minHeight: "100dvh" }} />}<Overlay /></>;
+  return <>{ask ? <Server onDone={() => setAsk(false)} /> : ready ? (Gate ? <Gate top={<Wordmark />}>{children}</Gate> : children) : <div style={{ minHeight: "100dvh" }} />}<Overlay /></>;
 }

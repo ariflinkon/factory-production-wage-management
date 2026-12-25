@@ -4,6 +4,8 @@ import { isApp, saveFileOnPhone, secure } from "./native";
 
 /** অ্যাপে আলাদা API ঠিকানা ও Bearer token; ওয়েবে একই ঠিকানা ও httpOnly cookie */
 export const APP = process.env.NEXT_PUBLIC_CLIENT === "app";
+/** সার্ভার ছাড়া, দর্শকের ব্রাউজারেই চলা ডেমো */
+export const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
 export let BASE = APP ? (process.env.NEXT_PUBLIC_API_URL ?? "") : "";
 /** ঠিকানা ছাড়া বানানো পরীক্ষার APK-তে প্রথমবার মানুষ ঠিকানা দেয়; প্রকাশের build-এ ঠিকানা বাঁধা */
 export const ASKS_SERVER = APP && !BASE;
@@ -30,7 +32,8 @@ export async function raw(method: string, path: string, body?: unknown, timeout 
   if (body !== undefined) h["Content-Type"] = "application/json";
   if (APP) { if (auth.token) h.Authorization = `Bearer ${auth.token}`; if (auth.device) h["x-device"] = auth.device; } else h["x-k"] = "1";
   let r: Response;
-  try { r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), credentials: APP ? "omit" : "same-origin", signal: AbortSignal.timeout(timeout) }); }
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  try { r = DEMO ? await (await import("./demo")).demoFetch(path, { method, headers: h, body: text }) : await fetch(BASE + path, { method, headers: h, body: text, credentials: APP ? "omit" : "same-origin", signal: AbortSignal.timeout(timeout) }); }
   catch { throw new ApiError(0, "OFFLINE", t("নেট নেই বা সার্ভার সাড়া দিচ্ছে না। একটু পর আবার চেষ্টা করুন।", "No connection. Try again shortly.")); }
   if (!r.ok) {
     const j = await r.json().catch(() => null), e = new ApiError(r.status, j?.error?.code ?? "SERVER", (getLang() === "en" ? j?.error?.message_en : j?.error?.message) ?? t("সার্ভারে সমস্যা হয়েছে। একটু পর আবার চেষ্টা করুন।", "Something went wrong. Try again shortly."), j?.error?.data);
@@ -70,7 +73,7 @@ export async function shareFile(path: string, name: string, text: string) {
   const blob = await (await raw("GET", path)).blob();
   if (isApp()) return saveFileOnPhone(blob, name, text);
   const f = new File([blob], name, { type: blob.type });
-  if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }).catch(() => undefined);
+  if (!DEMO && navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }).catch(() => undefined);
   else await openFile(path, name);
 }
 export const openWhatsApp = (text: string, phone?: string | null) => window.open(`https://wa.me/${phone ? "88" + phone : ""}?text=${encodeURIComponent(text)}`, "_blank", "noopener");

@@ -23,3 +23,5 @@ apps/mobile/www/
 .next-mobile/
 google-services.json
 GoogleService-Info.plist
+apps/demo/site/
+.next-demo
